@@ -76,8 +76,8 @@ Both collections on one tab: the CDs and records you own first, then your digita
   what's on either side of it on the shelf.
 - **CDs**, **Vinyl** (with the next free label), **To Digitize**, **Ready to Download**, and the **Shelf**, as covers or
   a list, sorted and filtered ("Filter, or a label like 12").
-- Item pages like the Mac's: the case or sleeve, previous and next on the shelf, the digital copy, what it's worth,
-  tracks, your copy's details and other copies.
+- Item pages like the Mac's: the case or sleeve, **Open in Apple Music**, previous and next on the shelf, the digital
+  copy, what it's worth, tracks, your copy's details and other copies.
 - **Buy List**: the albums you're looking for, with what they go for. Add, edit and remove them here too; your Mac gets
   the changes at the next sync. See [Buy List](shop.md#buy-list).
 - **Digital Collection**: **Albums**, **Songs**, **Liked Songs**, **Downloads** and your playlists. Switch between
@@ -91,7 +91,8 @@ what it means.
 ![The iPhone app: Listen Now with the album playing, the album page for Till the Sun Turns Black on CD #43, and Ray LaMontagne's artist page](../screenshots/iphone.png)
 
 Album and artist pages have what the Mac's have: description, rating, the full track list, release details, credits,
-your copies, plays, links, and concerts near you. They take their color from the cover or the artist's photo.
+your copies, plays, links, **Open in Apple Music** (see [Apple Music](albums-and-artists.md#apple-music)), and concerts
+near you. They take their color from the cover or the artist's photo.
 
 ### Explore
 

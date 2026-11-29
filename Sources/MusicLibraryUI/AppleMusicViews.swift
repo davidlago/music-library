@@ -206,3 +206,109 @@ extension AppleMusicLink {
         })
     }
 }
+
+// MARK: Open in Apple Music on album and copy pages
+
+/// Finds albums' pages on Apple Music for Open in Apple Music, once per album per launch: the album info's link
+/// when it has one (no request), else a barcode lookup or a search on Apple's iTunes Search API (spaced out like the
+/// previews, and only when a page is opened). A failed request is tried again the next time the page opens.
+@MainActor @Observable
+public final class AppleMusicPages {
+    public enum State: Equatable, Sendable {
+        case finding
+        case found(URL)
+        /// Apple doesn't seem to have it (or it couldn't be asked): the link searches Apple Music instead.
+        case notFound
+    }
+
+    public private(set) var states: [String: State] = [:]
+    @ObservationIgnored private var failed: Set<String> = []
+    @ObservationIgnored private let finder: ApplePreviewFinder
+    public let country: String
+
+    public init(country: String = Locale.current.region?.identifier ?? "US") {
+        self.country = country
+        finder = ApplePreviewFinder(client: ApplePreviewClient(country: country))
+    }
+
+    static func key(_ query: AppleMusicAlbumQuery) -> String {
+        SearchIndex.albumKey(album: query.title, artist: query.artist) + "|" + query.barcodes.prefix(2).joined(separator: ",")
+    }
+
+    public func state(for query: AppleMusicAlbumQuery) -> State? {
+        if let page = query.linkedPage { return .found(page) }
+        return states[Self.key(query)]
+    }
+
+    public func find(_ query: AppleMusicAlbumQuery) async {
+        guard query.isSearchable, query.linkedPage == nil else { return }
+        let key = Self.key(query)
+        if let state = states[key], state != .notFound || !failed.contains(key) { return }
+        states[key] = .finding
+        failed.remove(key)
+        do {
+            let page = try await finder.albumPage(for: query)
+            states[key] = page.map(State.found) ?? .notFound
+        } catch {
+            failed.insert(key)
+            states[key] = .notFound
+        }
+    }
+}
+
+/// "Open in Apple Music" on an album or copy page (CD, record or download): the album in the Music app, ready to play
+/// (for when it isn't digitized yet, or for Apple's own, perhaps higher-resolution, master). When Apple Music doesn't
+/// seem to have it, the link searches Apple Music for it instead.
+public struct AppleMusicAlbumLink: View {
+    let pages: AppleMusicPages
+    let query: AppleMusicAlbumQuery
+    @Environment(\.openURL) private var openURL
+
+    public init(pages: AppleMusicPages, query: AppleMusicAlbumQuery) {
+        self.pages = pages
+        self.query = query
+    }
+
+    public var body: some View {
+        let state = pages.state(for: query)
+        Group {
+            if query.isSearchable {
+                Button { open(state) } label: {
+                    HStack(spacing: 6) {
+                        if state == .finding || state == nil {
+                            ProgressView().controlSize(.small)
+                                #if os(macOS)
+                                .scaleEffect(0.7).frame(width: 14, height: 14)
+                                #endif
+                        } else {
+                            Image(systemName: state == .notFound ? "magnifyingglass" : "arrow.up.forward.app")
+                        }
+                        Text(state == .notFound ? "Search Apple Music" : "Open in Apple Music")
+                    }
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(AppColor.accent)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(state == .finding || state == nil)
+                #if os(macOS)
+                .help(state == .notFound ? "Apple Music doesn't seem to have this album: search for it there"
+                      : "Open the album in the Music app, ready to play")
+                #endif
+            }
+        }
+        .task(id: query) { await pages.find(query) }
+    }
+
+    private func open(_ state: AppleMusicPages.State?) {
+        switch state {
+        case .found(let page):
+            guard let app = AppleMusicLink.appURL(page) else { if page.isWebLink { openURL(page) }; return }
+            AppleMusicLink.open(app, orPage: page, with: openURL)
+        case .notFound:
+            if let search = query.searchURL(country: pages.country) { openURL(search) }
+        case .finding, nil:
+            break
+        }
+    }
+}

@@ -7,6 +7,14 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.40.0
+
+- **Open in Apple Music** on album pages and on the pages of your CDs, records and downloads, on the Mac and the
+  iPhone: the album in the Music app, ready to play, for a CD you haven't ripped or a record you haven't digitized yet,
+  or to hear Apple's own (sometimes higher-resolution) master. Found through MusicBrainz's Apple Music link, a barcode,
+  or the artist and title; when Apple Music doesn't seem to have it, **Search Apple Music** looks for it there. See
+  [Apple Music](https://github.com/davidlago/music-library/blob/main/docs/guide/albums-and-artists.md#apple-music).
+
 ## 1.39.0
 
 - Records you digitize can be scrobbled: turn on **Scrobble records I digitize** in Settings ▸ Last.fm, and each track

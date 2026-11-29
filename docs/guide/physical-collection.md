@@ -97,6 +97,8 @@ Click any CD or record to open its page.
 ![The item page for The Köln Concert on Vinyl #2: its sleeve, the record's sides and songs, its digital copy and what it's worth](../screenshots/collection-item.png)
 
 - The case or sleeve with its label, and the release: record label, catalog number, country, format.
+- **Open in Apple Music** opens the album in the Music app, ready to play even before you've ripped or digitized it (see
+  [Apple Music](albums-and-artists.md#apple-music)).
 - **‹ Previous on Shelf** and **Next on Shelf ›** (⌘[ and ⌘]) walk along the shelf.
 - **Digital Copy** says whether it's digitized (and from which copy), partly ripped, not ripped yet, or no longer in
   your digital collection, and offers what fits: **Rip Now** when the CD is in a drive, **Digitize…** or **Digitize the

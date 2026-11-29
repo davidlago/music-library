@@ -198,6 +198,48 @@ import Testing
         #expect(try await finder(FakeApple([])).album(title: "Nothing", artist: "Nobody") == nil)
     }
 
+    @Test func findsAnAlbumsPageForOpenInAppleMusic() async throws {
+        // The album info's Apple Music link is used as it is, with no request.
+        var info = AlbumInfo(title: "OK Computer")
+        info.links = [ArtistLink(kind: .appleMusic, url: URL(string: "https://music.apple.com/us/artist/radiohead/657515")!),
+                      ArtistLink(kind: .appleMusic, url: URL(string: "https://music.apple.com/gb/album/ok-computer/1097861387?uo=4")!)]
+        let none = FakeApple([])
+        let linked = AppleMusicAlbumQuery(title: "OK Computer", artist: "Radiohead", year: nil, tracks: [], copies: [], info: info)
+        #expect(try await finder(none).albumPage(for: linked)?.absoluteString == "https://music.apple.com/gb/album/ok-computer/1097861387")
+        #expect(none.paths.isEmpty)
+
+        // A copy's barcode (as a scanner reads it, with a leading 0) before the tags', then one lookup.
+        var cd = CollectionItem(medium: .cd, album: "OK Computer", artist: "Radiohead")
+        cd.barcode = "0634904078164"
+        let byCode = FakeApple([("upc=634904078164", "itunes_upc_okcomputer")])
+        let coded = AppleMusicAlbumQuery(title: "OK Computer", artist: "Radiohead", year: 1997, tracks: [], copies: [cd], info: nil)
+        #expect(coded.barcodes == ["0634904078164"])
+        #expect(try await finder(byCode).albumPage(for: coded)?.absoluteString == "https://music.apple.com/us/album/ok-computer/1097861387")
+        #expect(byCode.paths.count == 1)
+
+        // Else one search on artist and title, with no track lookup.
+        let bySearch = FakeApple([("search?", "itunes_search_hamilton")])
+        let named = AppleMusicAlbumQuery(title: "Hamilton", artist: "Lin-Manuel Miranda", year: 2015)
+        #expect(try await finder(bySearch).albumPage(for: named)?.absoluteString
+                == "https://music.apple.com/us/album/hamilton-an-american-musical-original-broadway-cast/1129446206")
+        #expect(bySearch.paths.count == 1)
+        #expect(try await finder(FakeApple([])).albumPage(for: AppleMusicAlbumQuery(title: "Nothing", artist: "Nobody")) == nil)
+    }
+
+    @Test func searchesAppleMusicWhenNotFound() {
+        let query = AppleMusicAlbumQuery(title: "Kind of Blue", artist: "Miles Davis")
+        #expect(query.searchURL(country: "GB")?.absoluteString == "https://music.apple.com/gb/search?term=Miles%20Davis%20Kind%20of%20Blue")
+        #expect(query.searchURL(country: "../x")?.host == "music.apple.com")
+        #expect(query.searchURL(country: "../x")?.path == "/us/search")
+        #expect(AppleMusicAlbumQuery(title: "Now 1", artist: "Various Artists").searchURL()?.query == "term=Now%201")
+        #expect(AppleMusicAlbumQuery(title: " ", artist: "").searchURL() == nil)
+        #expect(!AppleMusicAlbumQuery(title: "", artist: "Miles Davis").isSearchable)
+        // Untrusted links that aren't Apple album pages are never used.
+        let evil = AppleMusicAlbumQuery(title: "X", artist: "Y", links: [URL(string: "https://music.apple.com.evil.com/us/album/x/1")!,
+                                                                         URL(string: "http://music.apple.com/us/album/x/1")!])
+        #expect(evil.linkedPage == nil)
+    }
+
     @Test func opensInTheMusicApp() {
         let page = URL(string: "https://music.apple.com/us/album/ok-computer/1097861387?i=1097862062")!
         #expect(AppleMusicLink.appURL(page)?.absoluteString == "music://music.apple.com/us/album/ok-computer/1097861387?i=1097862062")

@@ -128,6 +128,21 @@ Get the companion Mac app
 Your music comes from Music Library for Mac (free, macOS 14 or later): it catalogs your CDs and records, imports, rips and digitizes your music, then syncs both collections to your iPhone. Download it, and find the full documentation and the source code, at https://davidlago.github.io/music-library/
 ```
 
+**What's New in 1.40.0** (the live version is 1.36.2, so it covers 1.38.0's new look too; 1.39.0 only changed the Mac
+app):
+
+```
+Open in Apple Music
+• Album pages, and the pages of your CDs, records and downloads, now open the album in the Music app, ready to play: for a CD you haven't ripped or a record you haven't digitized yet, or to hear Apple's own master. When Apple Music doesn't seem to have it, Search Apple Music looks for it there.
+
+A new look
+• Dark mode is now a record shop at night: warm ink pages, cream type and a brass accent. Light mode is the same shop by day: cream paper and ink.
+• Album, artist and copy pages lead with the title in bold poster type, the artist in italic, and a brass Play button. Genres are coloured tags, and album notes and biographies are set in a serif.
+• Insights, the Listening report and your collection's counts use the same bold numbers; sections open with a short brass bar.
+• Music DNA's people are purple (performance), teal (writing) and orange (production).
+• The widgets and the Apple Watch app wear the same colours and type.
+```
+
 **What's New in 1.39.0**: 1.39.0 only changed the Mac app, so use 1.38.0's text below (the live version is 1.36.2).
 
 **What's New in 1.38.0** (the live version is 1.36.2; 1.37.0 only changed the Mac app):
@@ -297,6 +312,12 @@ name so Listen Now doesn't show the sample banner, light mode, the window at 144
 Frame` default), captured with `screencapture -l <window id> -o -x` while in front and flattened onto white with
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
+
+**What's New in 1.40.0** (if 1.38.0 and 1.39.0 never reached the store, put their text below after it):
+
+```
+Open in Apple Music: album pages, and the pages of your CDs, records and downloads, open the album in the Music app, ready to play, for a CD you haven't ripped or a record you haven't digitized yet, or to hear Apple's own master. When Apple Music doesn't seem to have it, Search Apple Music looks for it there.
+```
 
 **What's New in 1.39.0** (if 1.38.0 never reached the store, put its text below first):
 
