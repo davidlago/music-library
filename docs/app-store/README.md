@@ -128,6 +128,8 @@ Get the companion Mac app
 Your music comes from Music Library for Mac (free, macOS 14 or later): it catalogs your CDs and records, imports, rips and digitizes your music, then syncs both collections to your iPhone. Download it, and find the full documentation and the source code, at https://davidlago.github.io/music-library/
 ```
 
+**What's New in 1.39.0**: 1.39.0 only changed the Mac app, so use 1.38.0's text below (the live version is 1.36.2).
+
 **What's New in 1.38.0** (the live version is 1.36.2; 1.37.0 only changed the Mac app):
 
 ```
@@ -295,6 +297,12 @@ name so Listen Now doesn't show the sample banner, light mode, the window at 144
 Frame` default), captured with `screencapture -l <window id> -o -x` while in front and flattened onto white with
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
+
+**What's New in 1.39.0** (if 1.38.0 never reached the store, put its text below first):
+
+```
+Scrobble the records you digitize: turn on Scrobble records I digitize in Settings ▸ Last.fm, and each track you save in Digitize Vinyl is scrobbled to Last.fm at the time it was recorded, since you heard it as it played.
+```
 
 **What's New in 1.38.0** (the first update after 1.37.0, the first version):
 

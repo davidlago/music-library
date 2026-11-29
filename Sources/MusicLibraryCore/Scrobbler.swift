@@ -13,6 +13,7 @@ public final class Scrobbler {
         static let username = "lastfmUsername"
         static let enabled = "lastfmScrobble"
         static let nowPlaying = "lastfmNowPlaying"
+        static let digitizedVinyl = "lastfmScrobbleDigitizedVinyl"
     }
 
     public enum Status: Equatable {
@@ -27,6 +28,8 @@ public final class Scrobbler {
     public var sharedSecret: String { didSet { keychain.set(sharedSecret, for: Keys.secret); credentialsChanged() } }
     public var scrobblingEnabled: Bool { didSet { UserDefaults.standard.set(scrobblingEnabled, forKey: Keys.enabled) } }
     public var sendsNowPlaying: Bool { didSet { UserDefaults.standard.set(sendsNowPlaying, forKey: Keys.nowPlaying) } }
+    /// Digitize Vinyl (Mac): scrobble each track when it's saved, at the time it was recorded (and heard). Off by default.
+    public var scrobblesDigitizedVinyl: Bool { didSet { UserDefaults.standard.set(scrobblesDigitizedVinyl, forKey: Keys.digitizedVinyl) } }
 
     public private(set) var session: LastFMSession?
     public private(set) var isAuthorizing = false
@@ -76,6 +79,7 @@ public final class Scrobbler {
         sharedSecret = storedSecret
         scrobblingEnabled = d.object(forKey: Keys.enabled) == nil ? true : d.bool(forKey: Keys.enabled)
         sendsNowPlaying = d.object(forKey: Keys.nowPlaying) == nil ? true : d.bool(forKey: Keys.nowPlaying)
+        scrobblesDigitizedVinyl = d.bool(forKey: Keys.digitizedVinyl)
         if let key = keychain.migratedString(for: Keys.sessionKey, from: d, key: Keys.sessionKey),
            let user = d.string(forKey: Keys.username) {
             session = LastFMSession(key: key, username: user)
@@ -203,6 +207,24 @@ public final class Scrobbler {
         queue.append(scrobble)
         pendingCount = queue.count
         flush()
+    }
+
+    // MARK: Listens heard elsewhere
+
+    /// Whether `add(_:)` takes listens of records digitized on this Mac now.
+    public var takesDigitizedVinyl: Bool { scrobblingEnabled && scrobblesDigitizedVinyl && session != nil }
+
+    /// Queues listens the player didn't play (a record heard while it was digitized) and sends them. Kept while
+    /// the account waits for a reconnect, like the player's.
+    @discardableResult
+    public func add(_ scrobbles: [Scrobble]) -> Int {
+        guard scrobblingEnabled, session != nil else { return 0 }
+        let new = scrobbles.filter(\.isSubmittable)
+        guard !new.isEmpty else { return 0 }
+        for s in new { queue.append(s) }
+        pendingCount = queue.count
+        flush()
+        return new.count
     }
 
     // MARK: Sending

@@ -182,6 +182,11 @@ struct LastFMSettings: View {
                 Toggle("Scrobble songs I play", isOn: $scrobbler.scrobblingEnabled)
                 Toggle("Show what's playing now on my profile", isOn: $scrobbler.sendsNowPlaying)
                     .disabled(!scrobbler.scrobblingEnabled)
+                Toggle(isOn: $scrobbler.scrobblesDigitizedVinyl) {
+                    Text("Scrobble records I digitize")
+                    Text("You hear a record as it's recorded, so each track is scrobbled when you save it, at the time it was recorded. Last.fm takes tracks recorded in the last two weeks.")
+                }
+                .disabled(!scrobbler.scrobblingEnabled)
                 LabeledContent("Waiting to send") {
                     HStack {
                         Text(scrobbler.pendingCount == 0 ? "Nothing" : "\(scrobbler.pendingCount) scrobble\(scrobbler.pendingCount == 1 ? "" : "s")")

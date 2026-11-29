@@ -59,6 +59,10 @@ passage would split a long track).
 imports it. Tracks already in your digital collection are skipped. The record is marked digitized ("5 of 9 songs
 digitized" until it's complete), and its page offers **Digitize the Rest…** for the others.
 
+You hear the record while it records, so with **Scrobble records I digitize** on in **Settings ▸ Last.fm**, each saved
+track is also scrobbled, at the time it was recorded. Last.fm takes scrobbles up to two weeks old, so save within two
+weeks of recording; tracks of 30 seconds or less aren't scrobbled, as when you play them.
+
 **Discard Recording…** deletes the recording when you're done with it. Switching to another record with unsaved cuts
 asks first.
 

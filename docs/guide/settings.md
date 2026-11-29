@@ -37,7 +37,8 @@ keeps its own brass whatever accent colour your Mac uses, and selected rows in t
 ## Last.fm
 
 Your Last.fm API key and shared secret, **Connect…**, **Scrobble songs I play** (on), **Show what's playing now on my
-profile** (on), what's waiting to be sent, and your recent scrobbles. See [Playback](playback.md#lastfm).
+profile** (on), **Scrobble records I digitize** (off: saved vinyl tracks are scrobbled at the time they were recorded),
+what's waiting to be sent, and your recent scrobbles. See [Playback](playback.md#lastfm).
 
 ## Concerts
 
