@@ -120,6 +120,45 @@ import Testing
         #expect(VinylSession.files(id: s.id, in: URL(fileURLWithPath: "/tmp"))?.audio.lastPathComponent == "\(s.id).pcm")
     }
 
+    @Test func cutsKnowWhenTheyWereRecorded() throws {
+        var s = VinylSession(itemID: "x", libraryRoot: "/", format: VinylFormat(sampleRate: 44_100, bitDepth: 16, channels: 2), inputName: "USB")
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(s.date(ofFrame: 0) == nil)
+        s.markStart(at: 0, date: t0)
+        // Side A for 20 minutes, then side B after a 3-minute pause to turn the record over.
+        let sideB = 20 * 60 * 44_100
+        s.pauses = [sideB]
+        s.markStart(at: sideB, date: t0.addingTimeInterval(23 * 60))
+        #expect(s.date(ofFrame: 441_000) == t0.addingTimeInterval(10))
+        #expect(s.date(ofFrame: sideB) == t0.addingTimeInterval(23 * 60))
+        #expect(s.date(ofFrame: sideB + 44_100) == t0.addingTimeInterval(23 * 60 + 1))
+
+        // Scrobbled at the time its first frame was recorded; too short, too old or unknown isn't.
+        let track = Track(path: "Music/A/B/01 - C.flac", metadata: TrackMetadata(title: "C", artist: "A", album: "B"),
+                          duration: 300, format: "flac", sha256: "x")
+        let song = VinylSegment(start: sideB, end: sideB + 300 * 44_100)
+        let now = t0.addingTimeInterval(3600)
+        #expect(s.scrobble(for: song, track: track, now: now)?.timestamp == Int(t0.timeIntervalSince1970) + 23 * 60)
+        #expect(s.scrobble(for: VinylSegment(start: 0, end: 20 * 44_100), track: track, now: now) == nil)
+        #expect(s.scrobble(for: song, track: track, now: t0.addingTimeInterval(15 * 86_400)) == nil)
+        var untitled = track
+        untitled.metadata.title = ""
+        #expect(s.scrobble(for: song, track: untitled, now: now) == nil)
+
+        // Marks survive a reopen; a session saved before marks existed decodes without them.
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        encoder.dateEncodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .iso8601
+        let reopened = try decoder.decode(VinylSession.self, from: encoder.encode(s)).sanitized(frameCount: sideB + 300 * 44_100)
+        #expect(reopened.starts == s.starts)
+        var old = try JSONSerialization.jsonObject(with: encoder.encode(s)) as! [String: Any]
+        old["starts"] = nil
+        let legacy = try decoder.decode(VinylSession.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(legacy.starts == nil && legacy.scrobble(for: song, track: track, now: now) == nil)
+        // Marks outside the recording go when it's reopened.
+        #expect(s.sanitized(frameCount: 1000).starts?.map(\.frame) == [0])
+    }
+
     @Test func splittingAfterRecording() {
         var s = VinylSession(itemID: "x", libraryRoot: "/", format: VinylFormat(sampleRate: 44_100, bitDepth: 16, channels: 2), inputName: "USB")
         s.pauses = [5000]

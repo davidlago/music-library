@@ -7,6 +7,10 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+- Records you digitize can be scrobbled: turn on **Scrobble records I digitize** in Settings ▸ Last.fm, and each track
+  you save in Digitize Vinyl is scrobbled at the time it was recorded, since you heard it as it recorded. See
+  [Digitizing vinyl](https://github.com/davidlago/music-library/blob/main/docs/guide/digitizing-vinyl.md#save).
+
 ## 1.38.0
 
 - A new look on the Mac and the iPhone, borrowed from a record shop at night: in dark mode, warm ink pages, cream type

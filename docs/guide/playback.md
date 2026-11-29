@@ -78,6 +78,9 @@ A song counts once you've listened to half of it or four minutes, whichever come
 count). **Show what's playing now on my profile** updates your Last.fm "now playing". Scrobbles made offline wait in a
 queue (**Waiting to send**) and go out when you're back online.
 
+**Scrobble records I digitize** (off at first) scrobbles each track you save in [Digitize Vinyl](digitizing-vinyl.md#save),
+at the time it was recorded, since you heard it then.
+
 When you sync, an iPhone that isn't connected to Last.fm adopts the Mac's account. The iPhone scrobbles what it plays
 itself, and the Mac doesn't scrobble those plays again.
 

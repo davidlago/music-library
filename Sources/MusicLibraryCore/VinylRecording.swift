@@ -309,6 +309,13 @@ public enum VinylTarget: Codable, Hashable, Sendable {
     case manual(number: Int, title: String)
 }
 
+/// Where a run of recording began: `frame` was written at `at`.
+public struct VinylRecordingStart: Codable, Hashable, Sendable {
+    public var frame: Int
+    public var at: Date
+    public init(frame: Int, at: Date) { self.frame = frame; self.at = at }
+}
+
 /// One cut of the recording, frames `start..<end`.
 public struct VinylSegment: Codable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -340,6 +347,10 @@ public struct VinylSession: Codable, Hashable, Sendable {
     /// Where recording was paused and went on (the record turned over, say): always a cut between songs.
     public var pauses: [Int] = []
     public var segments: [VinylSegment] = []
+    /// When each run of recording began on the clock: one mark per Record, Resume and Record More, at the frame it
+    /// started writing. Optional so sessions saved before 1.39 (which have none) still decode; their cuts have no
+    /// time and aren't scrobbled.
+    public var starts: [VinylRecordingStart]?
 
     public init(id: String = UUID().uuidString.lowercased(), itemID: String, libraryRoot: String, format: VinylFormat,
                 inputName: String, createdAt: Date = Date()) {
@@ -358,6 +369,14 @@ public struct VinylSession: Codable, Hashable, Sendable {
     public func sanitized(frameCount: Int) -> VinylSession {
         var s = self
         s.pauses = Array(Set(pauses.filter { $0 > 0 && $0 < frameCount })).sorted()
+        // One mark per frame (the later one), inside the recording.
+        if let starts {
+            var byFrame: [Int: Date] = [:]
+            for mark in starts where mark.frame >= 0 && mark.frame < max(frameCount, 1) && mark.at.timeIntervalSince1970.isFinite {
+                byFrame[mark.frame] = max(byFrame[mark.frame] ?? mark.at, mark.at)
+            }
+            s.starts = byFrame.map { VinylRecordingStart(frame: $0.key, at: $0.value) }.sorted { $0.frame < $1.frame }
+        }
         var last = 0
         s.segments = segments.sorted { $0.start < $1.start }.compactMap { seg in
             var seg = seg
@@ -368,6 +387,31 @@ public struct VinylSession: Codable, Hashable, Sendable {
             return seg
         }
         return s
+    }
+
+    /// Records that recording (re)started writing at `frame` now.
+    public mutating func markStart(at frame: Int, date: Date = Date()) {
+        var marks = (starts ?? []).filter { $0.frame < frame }
+        marks.append(VinylRecordingStart(frame: frame, at: date))
+        starts = marks
+    }
+
+    /// When `frame` was recorded, on the clock: the latest run that began at or before it plus the time since. Nil
+    /// for frames recorded before the session kept marks.
+    public func date(ofFrame frame: Int) -> Date? {
+        guard format.sampleRate > 0, let mark = (starts ?? []).last(where: { $0.frame <= frame }) else { return nil }
+        return mark.at.addingTimeInterval(Double(frame - mark.frame) / Double(format.sampleRate))
+    }
+
+    /// The Last.fm scrobble for a cut saved as `track`: listened to while it was recorded, so it counts by the
+    /// player's rule (under 30 seconds never does), at the time its first frame was recorded. Nil when that time
+    /// isn't known, is in the future, or is older than Last.fm takes.
+    public func scrobble(for segment: VinylSegment, track: Track, now: Date = Date()) -> Scrobble? {
+        let seconds = Double(segment.frames.count) / Double(max(format.sampleRate, 1))
+        guard seconds > ListenTracker.minimumDuration, let started = date(ofFrame: segment.start),
+              started <= now.addingTimeInterval(60), now.timeIntervalSince(started) < ScrobbleQueue.maxAge else { return nil }
+        let scrobble = Scrobble(track: track, startedAt: min(started, now))
+        return scrobble.isSubmittable ? scrobble : nil
     }
 
     /// Split at Playhead: cuts the cut at `frame` in two, or (between cuts) adds one from there to the next cut,

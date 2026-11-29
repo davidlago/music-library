@@ -284,6 +284,7 @@ final class VinylController {
         stopPreview()
         if state == .paused {
             if let recording, recording.frameCount > 0 { session?.pauses.append(recording.frameCount) }
+            session?.markStart(at: recording?.frameCount ?? 0)
             capture?.sink = recording
             state = .recording
             playhead = frameCount
@@ -306,6 +307,7 @@ final class VinylController {
                 } else if let recording, recording.frameCount > 0 {
                     session?.pauses.append(recording.frameCount)
                 }
+                session?.markStart(at: recording?.frameCount ?? 0)
                 persist()
                 capture.sink = recording
                 state = .recording
@@ -700,7 +702,8 @@ final class VinylController {
                let image = try? await model.discogs.release(id: id).images.first {
                 cover = (try? await model.discogs.image(image)) ?? nil
             }
-            var saved = 0, failures: [String] = []
+            var saved = 0, failures: [String] = [], scrobbles: [Scrobble] = []
+            let scrobbling = model.scrobbler.takesDigitizedVinyl
             for (n, cut) in cuts.enumerated() {
                 if Task.isCancelled { break }
                 guard let target = cut.target, var metadata = metadata(for: target) else { continue }
@@ -713,6 +716,7 @@ final class VinylController {
                     persist()
                     link(item.id, track: track)
                     saved += 1
+                    if scrobbling, let scrobble = session?.scrobble(for: cut, track: track) { scrobbles.append(scrobble) }
                 } catch is CancellationError {
                     break
                 } catch ImportError.duplicate {
@@ -723,8 +727,14 @@ final class VinylController {
             }
             try? FileManager.default.removeItem(at: work)
             if saved > 0 { model.reloadLibrary() }
+            let scrobbled = model.scrobbler.add(scrobbles)
             isSaving = false
             statusLine = saved > 0 ? "Saved \(saved) \(saved == 1 ? "track" : "tracks") to your digital collection." : ""
+            if scrobbling, saved > 0 {
+                statusLine += scrobbled == saved ? " Scrobbled to Last.fm."
+                    : scrobbled > 0 ? " Scrobbled \(scrobbled) to Last.fm; the rest were too short or recorded too long ago."
+                    : " Not scrobbled: too short or recorded too long ago."
+            }
             if !failures.isEmpty { message = "Some tracks weren't saved. " + failures.joined(separator: "; ") }
         }
     }
