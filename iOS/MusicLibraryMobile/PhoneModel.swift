@@ -1,6 +1,7 @@
 import Foundation
 import MusicLibraryCore
 import MusicLibraryGlance
+import MusicLibraryUI
 import Network
 import Observation
 import UIKit
@@ -47,6 +48,8 @@ final class PhoneModel {
     let shop = PhoneShop()
     /// The Buy List and what copies are worth.
     let market = PhoneMarket()
+    /// Album pages on Apple Music, for Open in Apple Music on album and copy pages.
+    let appleMusic = AppleMusicPages()
     /// The Radio DJ, on once the Mac has handed over a Claude API key.
     let radioDJ = PhoneRadioDJ()
     /// Plays and likes since the last sync (and ownership changes from versions that could edit it here).

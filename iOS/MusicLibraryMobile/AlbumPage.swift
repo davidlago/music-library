@@ -37,6 +37,13 @@ private struct AlbumPageContent: View {
                 header
                 AvailabilityBar(item: item, tracks: tracks, noun: "album")
                 playButtons
+                if !model.isSample {
+                    AppleMusicAlbumLink(pages: model.appleMusic, query: AppleMusicAlbumQuery(
+                        title: album.album, artist: album.artist, year: album.year, tracks: tracks,
+                        copies: model.collection.copies(albumKey: SearchIndex.albumKey(album: album.album, artist: album.artist)),
+                        info: info))
+                    .frame(maxWidth: .infinity)
+                }
                 listening
                 AlbumTrackList(album: album, tracks: tracks, info: info, source: title)
                 YourCopiesSection(albumKey: SearchIndex.albumKey(album: album.album, artist: album.artist),

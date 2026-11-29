@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MusicLibraryCore
+import MusicLibraryUI
 import SwiftUI
 
 enum SidebarItem: Hashable {
@@ -307,6 +308,8 @@ final class AppModel {
     @ObservationIgnored let player: Player
     /// Apple Music previews of catalog CDs.
     @ObservationIgnored let previews = PreviewPlayer()
+    /// Album pages on Apple Music, for Open in Apple Music on album and copy pages.
+    @ObservationIgnored let appleMusic = AppleMusicPages()
     @ObservationIgnored let scrobbler = Scrobbler(openURL: { NSWorkspace.shared.open($0) })
     @ObservationIgnored let artistInfo = ArtistInfoStore()
     @ObservationIgnored let albumInfo = AlbumInfoStore()

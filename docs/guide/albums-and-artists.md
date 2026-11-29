@@ -20,6 +20,8 @@ An album page has:
   and genres.
 - **Play**, **Shuffle** and **…** (Play Next, Add to Queue, **Check with AccurateRip**, **Shop for This CD**, **Shop for It on Vinyl**, **Remove
   from Digital Collection…**).
+- **Open in Apple Music**: the album in the Music app, ready to play, for Apple Music subscribers (say, for a
+  higher-resolution master than yours). See [Apple Music](#apple-music).
 - Your listening: plays, time listened, last played, the most played song and your Last.fm scrobbles.
 - **Your Copies**: the CDs, records and downloads you own, and what the album has cost you per play.
 - **About**: a description from Wikipedia; **Reviews**: links to reviews; **Release**: label, catalog number, barcode,
@@ -28,6 +30,17 @@ An album page has:
 - **Tracks**: the release's full track list, including songs you don't have (dimmed), with plays and likes.
 
 The toolbar has **Add to Export List**, **Add to iPhone**, **Change Cover…** and **Update Album Info**.
+
+### Apple Music
+
+Album pages, and the pages of your CDs, records and downloads (digitized or not), have **Open in Apple Music**, on the
+Mac and the iPhone. It opens the album in the Music app, where Apple Music subscribers can play it right away: handy for
+a CD you haven't ripped or a record you haven't digitized yet, or to hear Apple's own, sometimes higher-resolution,
+master. Others see the album's page and can play its previews.
+
+The app finds the album through the Apple Music link MusicBrainz lists for it, else by a copy's or the tags' barcode,
+else by artist and title, when you open the page. When Apple Music doesn't seem to have it, the link reads **Search
+Apple Music** and opens Apple Music's search for the album instead. The sample library doesn't show it.
 
 ## Artists
 

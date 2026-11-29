@@ -435,3 +435,81 @@ public enum AppleMusicLink {
         return c.url
     }
 }
+
+// MARK: An album's page
+
+/// What an album or copy page knows of an album, to find its page on Apple Music (Open in Apple Music).
+public struct AppleMusicAlbumQuery: Hashable, Sendable {
+    public var title: String
+    public var artist: String
+    /// The copies' and the tagged release's barcodes (the first two are tried).
+    public var barcodes: [String]
+    /// Apple Music links from the album info (MusicBrainz's url-rels), used as they are when one is an album page.
+    public var links: [URL]
+    public var year: Int?
+    public var trackCount: Int?
+
+    public init(title: String, artist: String, barcodes: [String] = [], links: [URL] = [], year: Int? = nil, trackCount: Int? = nil) {
+        self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.artist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        var seen = Set<String>()
+        self.barcodes = barcodes.map { $0.filter { $0.isASCII && $0.isNumber } }.filter { $0.count >= 8 && seen.insert($0).inserted }
+        self.links = links
+        self.year = year
+        self.trackCount = trackCount.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// The query for an album page or a copy's page: the copies' barcodes first (put the copy shown first), then the
+    /// tracks' tagged ones; the album info's Apple Music links; the first release year when known (Apple dates most
+    /// reissues by it), else `year`; the track count of the library's songs.
+    public init(title: String, artist: String, year: Int?, tracks: [Track], copies: [CollectionItem], info: AlbumInfo?) {
+        let codes = copies.compactMap(\.barcode) + tracks.map(\.metadata.extended.barcode)
+        self.init(title: title, artist: artist, barcodes: codes,
+                  links: info?.links.filter { $0.kind == .appleMusic }.map(\.url) ?? [],
+                  year: info?.firstReleaseYear ?? year, trackCount: tracks.count)
+    }
+
+    /// The album's own Apple Music page among `links`, without Apple's tracking parameter.
+    public var linkedPage: URL? {
+        links.lazy.filter { ApplePreviewParser.isAppleURL($0) && ApplePreviewParser.albumId($0) != nil && AppleMusicLink.appURL($0) != nil }
+            .map(ApplePreviewParser.stripTracking).first
+    }
+
+    /// Whether there's anything to look for.
+    public var isSearchable: Bool { !title.isEmpty || !barcodes.isEmpty || linkedPage != nil }
+
+    /// Apple Music's search for the album in `country`'s storefront, for when it isn't found.
+    public func searchURL(country: String = "US") -> URL? {
+        let various = CatalogText.key(artist) == "various artists"
+        let term = [various ? "" : artist, title].filter { !$0.isEmpty }.joined(separator: " ")
+        guard !term.isEmpty else { return nil }
+        let code = country.lowercased()
+        let store = code.count == 2 && code.allSatisfy { $0.isASCII && $0.isLetter } ? code : "us"
+        var c = URLComponents()
+        c.scheme = "https"
+        c.host = "music.apple.com"
+        c.path = "/\(store)/search"
+        c.queryItems = [URLQueryItem(name: "term", value: term)]
+        return c.url
+    }
+}
+
+extension ApplePreviewFinder {
+    /// The album's page on Apple Music: the album info's Apple Music link (no request), else by barcode (the first two),
+    /// else by artist and title (`ApplePreviewMatcher.bestAlbum`; one search, no track lookup). Nil when Apple doesn't
+    /// have it.
+    public func albumPage(for query: AppleMusicAlbumQuery) async throws -> URL? {
+        if let page = query.linkedPage { return page }
+        var tried = Set<String>()
+        for code in query.barcodes where tried.count < 2 {
+            guard let upc = CatalogText.barcodeVariants(code).first, tried.insert(upc).inserted else { continue }
+            if let page = try await client.album(upc: upc)?.pageURL { return page }
+        }
+        guard !query.title.isEmpty else { return nil }
+        let various = CatalogText.key(query.artist) == "various artists"
+        let term = query.artist.isEmpty || various ? query.title : "\(query.artist) \(query.title)"
+        let candidates = try await client.searchAlbums(term: term)
+        return ApplePreviewMatcher.bestAlbum(candidates, titles: [query.title], artists: query.artist.isEmpty ? [] : [query.artist],
+                                             trackCount: query.trackCount, year: query.year)?.pageURL
+    }
+}

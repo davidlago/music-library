@@ -93,6 +93,12 @@ private struct CollectionItemContent: View {
             if let meta = metaLine {
                 Text(meta).font(.footnote).foregroundStyle(AppColor.muted).multilineTextAlignment(.center)
             }
+            if !model.isSample, !item.album.isEmpty {
+                AppleMusicAlbumLink(pages: model.appleMusic, query: AppleMusicAlbumQuery(
+                    title: item.album, artist: item.artist, year: item.year, tracks: tracks,
+                    copies: [item] + collection.copies(albumKey: item.albumKey).filter { $0.id != item.id }, info: info))
+                .padding(.top, 4)
+            }
             shelfSteps
         }
         .frame(maxWidth: .infinity)

@@ -89,6 +89,12 @@ struct AlbumDetail: View {
         return !cd.isEmpty && cd.allSatisfy { model.ripChecks[$0.id]?.result == .accurate }
     }
 
+    /// The album on Apple Music: by the album info's link, a copy's or the tags' barcode, else artist and title.
+    private func appleMusicQuery(_ info: AlbumInfo?) -> AppleMusicAlbumQuery {
+        AppleMusicAlbumQuery(title: album.album, artist: album.artist, year: album.year, tracks: tracks,
+                             copies: model.collection.copies(albumKey: AlbumInfoStore.key(album)), info: info)
+    }
+
     private func load() {
         tracks = model.tracks(of: album)
         model.ensureAlbumInfo(album)
@@ -149,6 +155,9 @@ struct AlbumDetail: View {
             .controlSize(.large)
             .disabled(tracks.isEmpty)
             .padding(.top, 6)
+            if !model.isSampleLibrary {
+                AppleMusicAlbumLink(pages: model.appleMusic, query: appleMusicQuery(info))
+            }
             listening(info).padding(.top, 8)
             AlbumRipSummary(album: album, tracks: tracks)
         }
