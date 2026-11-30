@@ -295,3 +295,11 @@ Discovery:
   reviewSubmissions submitted:true` answers 409 "Version is not ready to be submitted yet") until the version page's
   **Update Review** button (shown in place of Add for Review once the version can go back) puts it back as Ready for
   Review; then Resubmit to App Review works. **Resubmitted** the same build that day: Waiting for Review.
+- 2026-11-30: still Waiting for Review after ten days with no message from Apple, so on the user's word the
+  submission was **cancelled** (`PATCH reviewSubmissions/<id> canceled:true`: Canceling, then Complete, and the version
+  Developer Rejected) and the same version page renamed to **1.40.0** with build 202611292205 (the 1.40.0 TestFlight
+  build), all through the API. Its screenshots, listing text and review video stayed with the page; the review notes
+  gained the rest of the Resolution Center reply (the iPhone app's ID, NSBonjourServices, what happens without the
+  entitlement, a link to `SyncAdvertiser`). New review submission 6aba48c5-2b8b-4edd-9ae5-a8787a53aac5 (POST
+  reviewSubmissions + reviewSubmissionItems, then `submitted:true`; no Update Review step needed after a cancel):
+  **Waiting for Review**.
