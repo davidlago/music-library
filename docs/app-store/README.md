@@ -304,7 +304,8 @@ second platform of the iPhone record). The store build is sandboxed; the Develop
 app's answers above, entered again for this record: the same third-party services, with the same data.
 Availability: every territory except China mainland, whose App Compliance forms (Security Assessment, AI Generated or
 Synthetic Content) block a new app's submission; turn it on once they're filled in. First submitted as 1.37.0 on
-2026-11-19.
+2026-11-19; after ten days in the queue that submission was cancelled and the same version page went in as
+1.40.0 (build 202611292205) on 2026-11-30.
 
 **Screenshots** (`mac/`, 2880 × 1800, no alpha): the sample library in a sandboxed test build
 (`BUNDLE_ID=local.musiclibrary.sandboxtest SANDBOX=1 scripts/build-app.sh`), opened from a copy under another folder
@@ -313,23 +314,8 @@ Frame` default), captured with `screencapture -l <window id> -o -x` while in fro
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
 
-**What's New in 1.40.0** (if 1.38.0 and 1.39.0 never reached the store, put their text below after it):
-
-```
-Open in Apple Music: album pages, and the pages of your CDs, records and downloads, open the album in the Music app, ready to play, for a CD you haven't ripped or a record you haven't digitized yet, or to hear Apple's own master. When Apple Music doesn't seem to have it, Search Apple Music looks for it there.
-```
-
-**What's New in 1.39.0** (if 1.38.0 never reached the store, put its text below first):
-
-```
-Scrobble the records you digitize: turn on Scrobble records I digitize in Settings ▸ Last.fm, and each track you save in Digitize Vinyl is scrobbled to Last.fm at the time it was recorded, since you heard it as it played.
-```
-
-**What's New in 1.38.0** (the first update after 1.37.0, the first version):
-
-```
-A new look: dark mode is now a record shop at night, with warm ink pages, cream type and a brass accent, and light mode is the same shop by day. Album, artist and copy pages lead with the title in bold poster type, genres are coloured tags, album notes and biographies are set in a serif, and Insights uses the same bold numbers.
-```
+**What's New:** 1.40.0 is the Mac record's first version, so it has none; the first update's text starts with the
+changes after 1.40.0.
 
 **Promotional text:**
 
@@ -389,7 +375,7 @@ The attached video shows the app with the developer's own library: the Shelf, a 
 Features that need hardware or the user's own accounts:
 - Ripping CDs needs a CD drive. In the sandbox the app asks once per inserted disc for permission to read it (an Allow Access button opens the system's open panel at the disc).
 - Digitize Vinyl records from an audio input (a turntable through an audio interface); the app asks for microphone access only when recording starts.
-- Syncing with the iPhone app (Dave's Music Library on the App Store) needs an iPhone on the same Wi-Fi network; the app asks for local network access for this. This is why the app has the com.apple.security.network.server entitlement: for each iPhone the user has paired, the Mac app listens on the local network (an NWListener advertised over Bonjour as _musiclib-mac._tcp, secured with TLS using a key only that iPhone holds) so the user can start a sync from the iPhone, for example by tapping Download on an album there. Nothing listens until an iPhone has been paired (Devices > iPhone in the sidebar), so it can't be seen in the sample library.
+- Syncing with the iPhone app (Dave's Music Library on the App Store, ID 6822005512) needs an iPhone on the same Wi-Fi network; the app asks for local network access for this. This is why the app has the com.apple.security.network.server entitlement: for each iPhone the user has paired, the Mac app listens on the local network (an NWListener advertised over Bonjour as _musiclib-mac._tcp, declared in NSBonjourServices, and secured with TLS using a key only that iPhone holds) so the user can start a sync from the iPhone, for example by tapping Download on an album there, and the Mac then sends those songs over Wi-Fi. Without the entitlement the sandbox blocks the listener and the iPhone can't reach the Mac. Nothing listens until an iPhone has been paired (Devices > iPhone in the sidebar), so it can't be seen in the sample library or without an iPhone. The listener is SyncAdvertiser in https://github.com/davidlago/music-library/blob/main/Sources/MusicLibraryCore/SyncTransport.swift
 - iCloud backup (Settings > iCloud) uses the app's private container in the user's own iCloud.
 - Optional keys or accounts the user enters: Last.fm (scrobbling), AcoustID, Ticketmaster or JamBase (concerts), Discogs (a personal token, for suggested prices and Sync to Discogs), eBay (signed in on eBay's own page, for sold prices), and the Radio DJ (the user's own Anthropic Claude API key or OpenRouter key; without one the DJ doesn't appear). The DJ sends the page being viewed and the user's questions to Anthropic or OpenRouter only when the user asks it something.
 - Local Library CDs reads a public library's online catalog (Minuteman Library Network by default) like its website.
