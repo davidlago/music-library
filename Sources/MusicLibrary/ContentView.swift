@@ -30,7 +30,10 @@ struct MainWindow: View {
                 splitView
                     .overlay(alignment: .bottom) {
                         if !expanded {
-                            NowPlayingBar()
+                            Group {
+                                // A CD or record on your own player takes the player's place (Spin This).
+                                if model.spins.spin != nil { SpinBar() } else { NowPlayingBar() }
+                            }
                                 .padding(.horizontal, 20)
                                 .padding(.bottom, 14)
                                 .padding(.leading, columns == .detailOnly ? 0 : sidebarWidth)
@@ -127,6 +130,7 @@ struct MainWindow: View {
             case .cover(let id, let request): CollectionCoverSheet(itemID: id, request: request)
             case .changeEdition(let id): ChangeEditionSheet(itemID: id)
             case .discogsSync: DiscogsSyncSheet()
+            case .spin(let id): SpinSheet(itemID: id)
             }
         }
         .removeFromLibraryConfirmation(model)

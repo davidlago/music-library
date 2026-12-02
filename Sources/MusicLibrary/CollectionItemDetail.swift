@@ -122,10 +122,15 @@ struct CollectionItemDetail: View {
             }
             .controlSize(.large)
             .padding(.top, 6)
-            if !model.isSampleLibrary, !item.album.isEmpty {
-                AppleMusicAlbumLink(pages: model.appleMusic, query: AppleMusicAlbumQuery(
-                    title: item.album, artist: item.artist, year: item.year, tracks: model.collection.libraryTracks(item),
-                    copies: [item] + model.collection.copies(albumKey: item.albumKey).filter { $0.id != item.id }, info: info))
+            HStack(spacing: 18) {
+                if model.canSpin(item) {
+                    SpinThisLink(isVinyl: item.medium == .vinyl, spinning: model.spins.isSpinning(itemID: item.id)) { model.spin(item) }
+                }
+                if !model.isSampleLibrary, !item.album.isEmpty {
+                    AppleMusicAlbumLink(pages: model.appleMusic, query: AppleMusicAlbumQuery(
+                        title: item.album, artist: item.artist, year: item.year, tracks: model.collection.libraryTracks(item),
+                        copies: [item] + model.collection.copies(albumKey: item.albumKey).filter { $0.id != item.id }, info: info))
+                }
             }
             shelfNeighbors(item).padding(.top, 4)
         }

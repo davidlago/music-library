@@ -39,6 +39,8 @@ struct MusicLibraryMobileApp: App {
                         // Finder's Files tab (and later sync) changes the library while the app is in the background.
                         model.reloadIfChanged()
                         model.scrobbler.flush()
+                        // A CD or record kept playing while the app was away: catch up and scrobble.
+                        model.spins.refresh()
                     case .background:
                         model.savePlayerState()
                         model.noteInterruptedPlay()

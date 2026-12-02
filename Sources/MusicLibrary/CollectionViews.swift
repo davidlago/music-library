@@ -500,6 +500,9 @@ struct CollectionItemMenu: View {
         if item.medium == .vinyl, item.isEditable {
             Button("Digitize This Record…") { model.vinyl.show(item) }
         }
+        if model.canSpin(item) {
+            Button(model.spins.isSpinning(itemID: item.id) ? "Now Spinning" : "Spin This…") { model.spin(item) }
+        }
         if item.isEditable {
             Button("Link Digital Copy…") { model.collectionSheet = .link(itemID: item.id) }
             Button("Change Cover…") { model.collectionSheet = .cover(itemID: item.id, request: CoverSheetRequest()) }

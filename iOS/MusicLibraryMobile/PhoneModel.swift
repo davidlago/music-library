@@ -40,6 +40,10 @@ final class PhoneModel {
     let player = PhonePlayer()
     /// Shared with the Mac app: the same scrobble rules, queue (kept while offline) and account handling.
     let scrobbler = Scrobbler(openURL: { UIApplication.shared.open($0) })
+    /// Spin This: a CD or record playing on your own turntable or CD player, scrobbled to Last.fm.
+    @ObservationIgnored private(set) var spins: SpinController!
+    /// The Now Spinning sheet is showing.
+    var showsSpin = false
     let sync = PhoneSync()
     /// The library from the Mac's iCloud backup, when the app has an iCloud container.
     let cloud = PhoneCloud()
@@ -147,6 +151,11 @@ final class PhoneModel {
         let glance = GlanceFeed()
         self.glance = glance
         watch = WatchLink(store: glance.store)
+        spins = SpinController(scrobbler: scrobbler)
+        spins.onWillSpin = { [weak self] in
+            self?.player.pause()
+            self?.radioDJ.previews.stop()
+        }
         sync.onLibraryChanged = { [weak self] in self?.reload() }
         cloud.onLibraryChanged = { [weak self] in self?.reload() }
         cloud.isSyncing = { [weak self] in self?.sync.isBusy ?? false }
@@ -220,7 +229,15 @@ final class PhoneModel {
             self?.advancePlay(track, position: position, playing: playing)
         }
         player.onPlaybackEnded = { [weak self] in self?.finishPlay() }
-        player.onStateChange = { [weak self] in self?.glance.setNeedsUpdate(full: false) }
+        player.onStateChange = { [weak self] in
+            guard let self else { return }
+            glance.setNeedsUpdate(full: false)
+            // Your own music now: the CD or record is over (what counted is scrobbled).
+            if player.isPlaying, spins.spin != nil {
+                spins.close()
+                showsSpin = false
+            }
+        }
         glance.inputs = { [weak self] in self?.glanceInputs }
         glance.onChange = { [weak self] in self?.watch.send($0) }
         glance.onShelfChange = { [weak self] in self?.watch.sendShelf($0) }
@@ -458,6 +475,17 @@ final class PhoneModel {
 
     /// The library album holding an item's digital copy, when it has songs.
     func album(for item: CollectionItem) -> AlbumSummary? { albumsByKey[item.albumKey] }
+
+    /// Spin This is offered for a CD or record while Last.fm takes scrobbles, except in the sample library.
+    func canSpin(_ item: CollectionItem) -> Bool {
+        !isSample && spins.isAvailable && (item.medium == .cd || item.medium == .vinyl)
+    }
+
+    /// The copy's tracks as its page lists them: its songs merged into the release's track list.
+    func spinAlbum(for item: CollectionItem) -> SpinAlbum? {
+        SpinAlbum.make(item: item, rows: AlbumTracklist.merge(library: collection.libraryTracks(item),
+                                                              tracklist: library?.albumInfos[item.albumKey]?.tracklist ?? []))
+    }
 
     /// What to ask the Mac for to get an item's songs: its library album.
     func exportItem(for item: CollectionItem) -> ExportItem? {

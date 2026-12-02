@@ -33,6 +33,7 @@ private struct CollectionItemContent: View {
     /// Shows another item in place (the shelf's neighbors).
     let step: (String) -> Void
     @State private var showsGradingGuide = false
+    @State private var showsSpinStart = false
 
     private var title: String { item.album.isEmpty ? "Unknown Album" : item.album }
     private var collection: MusicCollection { model.collection }
@@ -98,6 +99,14 @@ private struct CollectionItemContent: View {
                     title: item.album, artist: item.artist, year: item.year, tracks: tracks,
                     copies: [item] + collection.copies(albumKey: item.albumKey).filter { $0.id != item.id }, info: info))
                 .padding(.top, 4)
+            }
+            if model.canSpin(item) {
+                let spinning = model.spins.isSpinning(itemID: item.id)
+                SpinThisLink(isVinyl: item.medium == .vinyl, spinning: spinning) {
+                    if spinning { model.showsSpin = true } else { showsSpinStart = true }
+                }
+                .padding(.top, 4)
+                .sheet(isPresented: $showsSpinStart) { SpinStartSheet(item: item) }
             }
             shelfSteps
         }

@@ -128,8 +128,26 @@ Get the companion Mac app
 Your music comes from Music Library for Mac (free, macOS 14 or later): it catalogs your CDs and records, imports, rips and digitizes your music, then syncs both collections to your iPhone. Download it, and find the full documentation and the source code, at https://davidlago.github.io/music-library/
 ```
 
-**What's New in 1.40.0** (the live version is 1.36.2, so it covers 1.38.0's new look too; 1.39.0 only changed the Mac
-app):
+**What's New in 1.41.0** (the live version is 1.36.2, so it covers 1.40.0's Open in Apple Music and 1.38.0's new look
+too; 1.39.0 only changed the Mac app):
+
+```
+Spin This
+• Playing a CD or record on your own turntable or CD player? Tap Spin This on its page and it's scrobbled to Last.fm too. Put it on now and the app follows along by the track lengths (in the mini player, waiting for you to flip at the end of each side), or tick what you already heard and when you finished.
+
+Open in Apple Music
+• Album pages, and the pages of your CDs, records and downloads, now open the album in the Music app, ready to play: for a CD you haven't ripped or a record you haven't digitized yet, or to hear Apple's own master. When Apple Music doesn't seem to have it, Search Apple Music looks for it there.
+
+A new look
+• Dark mode is now a record shop at night: warm ink pages, cream type and a brass accent. Light mode is the same shop by day: cream paper and ink.
+• Album, artist and copy pages lead with the title in bold poster type, the artist in italic, and a brass Play button. Genres are coloured tags, and album notes and biographies are set in a serif.
+• Insights, the Listening report and your collection's counts use the same bold numbers; sections open with a short brass bar.
+• Music DNA's people are purple (performance), teal (writing) and orange (production).
+• The widgets and the Apple Watch app wear the same colours and type.
+```
+
+**What's New in 1.40.0** (never submitted: 1.41.0's text includes it; the live version is 1.36.2, so it covers 1.38.0's
+new look too; 1.39.0 only changed the Mac app):
 
 ```
 Open in Apple Music
@@ -314,8 +332,11 @@ Frame` default), captured with `screencapture -l <window id> -o -x` while in fro
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
 
-**What's New:** 1.40.0 is the Mac record's first version, so it has none; the first update's text starts with the
-changes after 1.40.0.
+**What's New:** 1.40.0 is the Mac record's first version, so it has none. **What's New in 1.41.0:**
+
+```
+Spin This: playing a CD or record on your own turntable or CD player? Click Spin This on its page and it's scrobbled to Last.fm too. Put it on now and Music Library follows along by the track lengths (Now Spinning takes the player's place and waits for you to flip at the end of each side), or tick what you already heard and when you finished.
+```
 
 **Promotional text:**
 

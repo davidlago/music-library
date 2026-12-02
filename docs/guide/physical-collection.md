@@ -100,6 +100,8 @@ Click any CD or record to open its page.
 - **Open in Apple Music** opens the album in the Music app, ready to play even before you've ripped or digitized it (see
   [Apple Music](albums-and-artists.md#apple-music)).
 - **‹ Previous on Shelf** and **Next on Shelf ›** (⌘[ and ⌘]) walk along the shelf.
+- **Spin This** scrobbles the CD or record to Last.fm when you play it on your own turntable or CD player, as it plays
+  or after you've listened (see [Spin This](playback.md#spin-this-cds-and-records-you-play-yourself)).
 - **Digital Copy** says whether it's digitized (and from which copy), partly ripped, not ripped yet, or no longer in
   your digital collection, and offers what fits: **Rip Now** when the CD is in a drive, **Digitize…** or **Digitize the
   Rest…** for a record, **Import a Transfer…**, **Link…**, **Rip Again**.

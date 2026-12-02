@@ -81,6 +81,29 @@ queue (**Waiting to send**) and go out when you're back online.
 **Scrobble records I digitize** (off at first) scrobbles each track you save in [Digitize Vinyl](digitizing-vinyl.md#save),
 at the time it was recorded, since you heard it then.
 
+### Spin This: CDs and records you play yourself
+
+When you play a CD or record on your own turntable or CD player instead of its digital copy, **Spin This** on its item
+page (Mac and iPhone; on the Mac also in the Shelf's and Your Copies' context menus) scrobbles it too. It shows while
+Last.fm is connected, for CDs and records with a track list (not in the sample library, and not for a record you're
+digitizing: Digitize Vinyl scrobbles that one itself). Pick one of two ways:
+
+- **Playing It Now**: put the needle down and click **Start Spinning** (tap a track first to start somewhere else, or
+  **Start Here** on a side). The app can't hear your turntable, so it follows the track lengths: the player bar on the
+  Mac and the mini player on the iPhone show **Now Spinning**, with the track playing, Pause (needle up), Next and
+  Previous. Each track is scrobbled once it has played half its length or four minutes, and shows on your Last.fm
+  profile as you play it. At the end of each side it waits for you: **Flip to Side B** (or **Put On Disc 2**) carries
+  on. If it gets out of step, use **Next** when the record moves on (the track playing counts once it played 30
+  seconds), **Previous** when the record is behind, or tap the track that's playing in Now Spinning. **Stop** ends it.
+  It keeps time while the iPhone app is in the background or closed, and catches up when you open it. Playing music in
+  the app ends a spin; on the Mac the space bar pauses and resumes it.
+- **Already Listened**: tick what you heard (a side's **All** or **None** in one tap) and when you finished, then
+  **Scrobble**. Each track is scrobbled at the time it played, counted back from then by the track lengths (an
+  estimate for any track without one). Last.fm takes listens up to two weeks old.
+
+Tracks of 30 seconds or less aren't scrobbled, as with the player. These listens go to Last.fm only: they aren't added
+to your plays in the app or to Insights.
+
 When you sync, an iPhone that isn't connected to Last.fm adopts the Mac's account. The iPhone scrobbles what it plays
 itself, and the Mac doesn't scrobble those plays again.
 

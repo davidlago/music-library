@@ -48,7 +48,15 @@ struct RootView: View {
             SyncTab()
         }
         .tabViewBottomAccessory {
-            MiniPlayer { showNowPlaying = true }
+            // A CD or record on your own player takes the player's place (Spin This).
+            if model.spins.spin != nil {
+                SpinMiniPlayer()
+            } else {
+                MiniPlayer { showNowPlaying = true }
+            }
+        }
+        .sheet(isPresented: Binding(get: { model.showsSpin }, set: { model.showsSpin = $0 })) {
+            SpinNowSheet()
         }
         .sheet(isPresented: $showNowPlaying) {
             NowPlayingView()
