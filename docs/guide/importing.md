@@ -58,6 +58,25 @@ When the files are the digital copy of something you own, the Import page's coll
 - **Bought as Songs / Whole album**: for music you bought as files. Enter what you paid per song or for all of them;
   a whole album is saved as one download in **Downloads**, with its date and price, and counts in Insights' spending.
 
+## Files for a CD or record you own
+
+Ripped a CD with another ripper, or transferred a record elsewhere? Open the CD or record's page and click **Import
+Files…** (**Import a Transfer…** for a record) under **Digital Copy**, then choose the files or the folder they're in.
+Instead of the Import page, a sheet lists the copy's tracks with a file next to each, so files named only by number (an
+external CD ripper's `TRK1.WAV`, `TRK2.WAV`…) still end up as the right songs.
+
+- The track list is the copy's edition from MusicBrainz or Discogs, else its album info's. Files are matched in order
+  (by their track tags when every file has one, else by name, with `TRK2` before `TRK10`). With more files than tracks,
+  or fewer (one disc of a set), they're lined up by length.
+- Each track shows its length and its file's; a file more than a few seconds off is marked ⚠. Pick another file (or
+  None) from any track's menu; **Match in Order** starts over and **Clear** empties every track.
+- When the copy has no edition, every file is a track and you type the titles; the album and artist are the copy's.
+- Choose **Ripped from this CD** (or **Digitized from this record**), or **Came with it as a download**, then **Import N
+  Tracks**. Each song is tagged as its track, with the copy's cover, and the copy is linked to the album.
+- WAV and AIFF files are saved as FLAC, like the app's own rips. Your original files are never changed.
+- Files already in your digital collection are skipped. **Use the Import Page** sends the files to the Import page
+  instead, to look each one up on MusicBrainz on its own.
+
 ## Fixing things later
 
 - **Get Info** (⌘I in song lists) shows a song's full details.

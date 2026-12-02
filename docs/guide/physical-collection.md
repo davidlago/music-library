@@ -81,8 +81,10 @@ A CD or record doesn't need any music in your digital collection, but when there
 - **Catalog Without Ripping** on the CD page adds the disc with its cover and ejects it, for the discs you only want on
   the list.
 - **Digitize…** on a record's page records it from your turntable. See [Digitizing vinyl](digitizing-vinyl.md).
-- **Import a Transfer…** marks files you digitized elsewhere (a needle-drop) as a record's digital copy, and the Import
-  page can mark any files as the digital copy of a CD or record. See [Importing music](importing.md#your-collection).
+- **Import Files…** (a CD) and **Import a Transfer…** (a record) import files you ripped or digitized elsewhere as its
+  digital copy, matching each file to one of its tracks. See
+  [Files for a CD or record you own](importing.md#files-for-a-cd-or-record-you-own). The Import page can also mark any
+  files as the digital copy of a CD or record (see [Importing music](importing.md#your-collection)).
 - **Link Digital Copy…** links an item to an album already in your digital collection.
 
 Removing an album from your digital collection keeps its items: they keep the album's cover and are marked not ripped.
@@ -104,7 +106,7 @@ Click any CD or record to open its page.
   or after you've listened (see [Spin This](playback.md#spin-this-cds-and-records-you-play-yourself)).
 - **Digital Copy** says whether it's digitized (and from which copy), partly ripped, not ripped yet, or no longer in
   your digital collection, and offers what fits: **Rip Now** when the CD is in a drive, **Digitize…** or **Digitize the
-  Rest…** for a record, **Import a Transfer…**, **Link…**, **Rip Again**.
+  Rest…** for a record, **Import Files…** or **Import a Transfer…**, **Link…**, **Rip Again**.
 - **Tracks**: the release's track list, a record's with its sides; songs not in your digital collection are dimmed.
 - **Your Copy**: medium, label number, date bought, price paid, notes, [condition and runouts](#pressing-and-condition),
   edition and cover, all edited in place. A new cover can go to the digital album too.

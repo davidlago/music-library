@@ -131,6 +131,7 @@ struct MainWindow: View {
             case .changeEdition(let id): ChangeEditionSheet(itemID: id)
             case .discogsSync: DiscogsSyncSheet()
             case .spin(let id): SpinSheet(itemID: id)
+            case .importFiles(let id, let urls): MatchedFileImportSheet(itemID: id, urls: urls)
             }
         }
         .removeFromLibraryConfirmation(model)

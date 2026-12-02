@@ -33,6 +33,9 @@ struct ImportView: View {
                         .allowsHitTesting(false)
                 }
             }
+            // HSplitView's panes are AppKit views that don't get the page's player clearance: each takes its own,
+            // outside the batch's bars, so they and the song's Import button stay clear of the floating player.
+            .playerClearance()
             Group {
                 if let entry = importer.selectedEntry {
                     ImportDetail(entry: entry).id(entry.id)
@@ -41,6 +44,7 @@ struct ImportView: View {
                 }
             }
             .frame(minWidth: 480)
+            .playerClearance()
         }
         .navigationTitle("Import")
         .toolbar {

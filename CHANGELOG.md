@@ -7,6 +7,16 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.42.0
+
+- **Import Files…** on a CD's page (and **Import a Transfer…** on a record's) now matches the files to the copy's tracks
+  in a sheet of its own, instead of sending them to the Import page to be looked up one by one. Made for files ripped
+  or transferred elsewhere and named only by number, like an external CD ripper's `TRK1.WAV`, `TRK2.WAV`…: they're
+  matched in order, lined up by length, flagged when a length doesn't agree, and imported tagged as their tracks, with
+  WAV and AIFF saved as FLAC. See
+  [Files for a CD or record you own](https://github.com/davidlago/music-library/blob/main/docs/guide/importing.md#files-for-a-cd-or-record-you-own).
+- The Import page's bars and its Import button no longer sit under the player.
+
 ## 1.41.0
 
 - **Spin This**: scrobble a CD or record you play on your own turntable or CD player, on the Mac and the iPhone. From
