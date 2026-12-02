@@ -50,7 +50,8 @@ playback, and a Claude-powered radio DJ who tells you the story behind every rec
   straight from the camera) to find out what it is, whether you have it and what to pay.
   [Radio DJ →](docs/guide/radio-dj.md)
 - **Play it properly.** Each song at its own sample rate and bit depth, AirPlay, a real play queue, playlists and smart
-  playlists, and Last.fm scrobbling. [Playback →](docs/guide/playback.md)
+  playlists, and Last.fm scrobbling, also of the CDs and records you play on your own turntable.
+  [Playback →](docs/guide/playback.md)
 - **Find more music.** Concerts near you by your artists, your public library's CD catalog downloaded and searchable,
   new and used CDs and records compared across stores, a price guide from Discogs and eBay, and a Buy List that keeps
   what the albums you're after go for and tells you when one is a deal. In a record store, scan a barcode on your

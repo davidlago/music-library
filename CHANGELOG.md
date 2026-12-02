@@ -7,6 +7,14 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.41.0
+
+- **Spin This**: scrobble a CD or record you play on your own turntable or CD player, on the Mac and the iPhone. From
+  its item page, either put it on now and Music Library follows along by the track lengths (Now Spinning in the player
+  bar, each track scrobbled as it plays and shown as Now Playing on Last.fm, waiting for you to flip at the end of each
+  side), or tick what you already listened to and when you finished. See
+  [Spin This](https://github.com/davidlago/music-library/blob/main/docs/guide/playback.md#spin-this-cds-and-records-you-play-yourself).
+
 ## 1.40.0
 
 - **Open in Apple Music** on album pages and on the pages of your CDs, records and downloads, on the Mac and the

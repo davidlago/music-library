@@ -76,7 +76,9 @@ Both collections on one tab: the CDs and records you own first, then your digita
   what's on either side of it on the shelf.
 - **CDs**, **Vinyl** (with the next free label), **To Digitize**, **Ready to Download**, and the **Shelf**, as covers or
   a list, sorted and filtered ("Filter, or a label like 12").
-- Item pages like the Mac's: the case or sleeve, **Open in Apple Music**, previous and next on the shelf, the digital
+- Item pages like the Mac's: the case or sleeve, **Open in Apple Music**, **Spin This** (scrobbling the CD or record
+  you're playing on your own turntable or CD player, see
+  [Spin This](playback.md#spin-this-cds-and-records-you-play-yourself)), previous and next on the shelf, the digital
   copy, what it's worth, tracks, your copy's details and other copies.
 - **Buy List**: the albums you're looking for, with what they go for. Add, edit and remove them here too; your Mac gets
   the changes at the next sync. See [Buy List](shop.md#buy-list).

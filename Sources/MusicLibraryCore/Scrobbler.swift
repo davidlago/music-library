@@ -183,9 +183,12 @@ public final class Scrobbler {
         tracker = ListenTracker(duration: track.duration)
         currentPlay = (track.id, Date())
         currentPlayScrobbled = false
-        guard isActive, sendsNowPlaying, let key = session?.key else { return }
-        let nowPlaying = Scrobble(track: track, startedAt: Date())
-        guard nowPlaying.isSubmittable else { return }
+        sendNowPlaying(Scrobble(track: track, startedAt: Date()))
+    }
+
+    /// Tells Last.fm what's playing now (when the account is connected and Now Playing is on).
+    public func sendNowPlaying(_ nowPlaying: Scrobble) {
+        guard isActive, sendsNowPlaying, let key = session?.key, nowPlaying.isSubmittable else { return }
         let client = client
         Task { [weak self] in
             do {
@@ -210,6 +213,9 @@ public final class Scrobbler {
     }
 
     // MARK: Listens heard elsewhere
+
+    /// Whether `add(_:)` takes listens now: scrobbling is on and an account is connected (or waits for a reconnect).
+    public var takesListens: Bool { scrobblingEnabled && session != nil }
 
     /// Whether `add(_:)` takes listens of records digitized on this Mac now.
     public var takesDigitizedVinyl: Bool { scrobblingEnabled && scrobblesDigitizedVinyl && session != nil }

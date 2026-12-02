@@ -38,6 +38,8 @@ enum CollectionSheet: Identifiable {
     case changeEdition(itemID: String)
     /// Sync to Discogs.
     case discogsSync
+    /// Spin This for the item with this id: put the CD or record on now, or scrobble a listen that's over.
+    case spin(itemID: String)
 
     var id: String {
         switch self {
@@ -49,6 +51,7 @@ enum CollectionSheet: Identifiable {
         case .cover(let id, let request): "cover-\(id)-\(request.id)"
         case .changeEdition(let id): "edition-\(id)"
         case .discogsSync: "discogs"
+        case .spin(let id): "spin-\(id)"
         }
     }
 }
@@ -129,6 +132,8 @@ final class AppModel {
         if !searchText.isEmpty { searchText = "" }
     }
     var nowPlayingExpanded = false
+    /// The Now Spinning popover over the player bar (Spin This).
+    var showsSpin = false
     /// The Shelf's filter, in the collection query language (`showShelf(query:)` sets it).
     var shelfQuery = ""
     /// The collection sheet showing, if any (Add to Collection…, Find by Label…, Add Library Albums…).
@@ -311,6 +316,8 @@ final class AppModel {
     /// Album pages on Apple Music, for Open in Apple Music on album and copy pages.
     @ObservationIgnored let appleMusic = AppleMusicPages()
     @ObservationIgnored let scrobbler = Scrobbler(openURL: { NSWorkspace.shared.open($0) })
+    /// Spin This: a CD or record playing on your own turntable or CD player, scrobbled to Last.fm.
+    @ObservationIgnored private(set) var spins: SpinController!
     @ObservationIgnored let artistInfo = ArtistInfoStore()
     @ObservationIgnored let albumInfo = AlbumInfoStore()
     /// The public library's catalog of music CDs.
@@ -386,7 +393,16 @@ final class AppModel {
             self.advancePlay(track, position: position, playing: playing)
         }
         player.onPlaybackEnded = { [unowned self] in self.finishPlay() }
-        player.onWillPlay = { [unowned self] in self.previews.stop() }
+        player.onWillPlay = { [unowned self] in
+            self.previews.stop()
+            // Your own music now: the CD or record is over (what counted is scrobbled).
+            if self.spins.spin != nil { self.spins.close(); self.showsSpin = false }
+        }
+        spins = SpinController(scrobbler: scrobbler)
+        spins.onWillSpin = { [unowned self] in
+            if self.player.isPlaying { self.player.togglePlayPause() }
+            self.previews.stop()
+        }
         previews.onWillPlay = { [unowned self] in if self.player.isPlaying { self.player.togglePlayPause() } }
         // Plays and likes from the iPhone are in the database now: likes, play counts and Insights follow.
         iPhone.onHistoryChanged = { [unowned self] in
@@ -843,6 +859,26 @@ final class AppModel {
         return AlbumInfoStore.Request(key: item.albumKey, title: item.album, artist: item.artist,
                                       releaseGroupId: item.releaseGroupID, releaseId: item.releaseID,
                                       discogsReleaseId: item.discogsReleaseID)
+    }
+
+    // MARK: Spin This
+
+    /// Spin This is offered for a CD or record while Last.fm takes scrobbles, except in the sample library and for a
+    /// record being digitized (Digitize Vinyl scrobbles what it records).
+    func canSpin(_ item: CollectionItem) -> Bool {
+        guard !isSampleLibrary, spins.isAvailable, item.medium == .cd || item.medium == .vinyl else { return false }
+        return !(vinyl.isBusy && vinyl.session?.itemID == item.id)
+    }
+
+    /// The copy's tracks as the item page lists them: its library songs merged into the release's track list.
+    func spinAlbum(for item: CollectionItem) -> SpinAlbum? {
+        SpinAlbum.make(item: item, rows: AlbumTracklist.merge(library: collection.libraryTracks(item),
+                                                              tracklist: albumInfo.infos[item.albumKey]?.tracklist ?? []))
+    }
+
+    /// Spin This…: the spin's popover when this copy is already spinning, else the start sheet.
+    func spin(_ item: CollectionItem) {
+        if spins.isSpinning(itemID: item.id) { showsSpin = true } else { collectionSheet = .spin(itemID: item.id) }
     }
 
     /// Fetches info (track list, genres, reviews) for an item being viewed, if it isn't cached (and downloads are on).
@@ -2106,6 +2142,8 @@ final class AppModel {
                 // A vinyl recording on its page, a catalog preview while one is loaded, else the library's player.
                 if self.sidebar == .digitizeVinyl, self.vinyl.recording != nil, !self.vinyl.isBusy, !self.isSearching {
                     self.vinyl.togglePreview()
+                } else if self.spins.isActive {
+                    self.spins.togglePause()
                 } else if self.previews.current != nil { self.previews.togglePlayPause() } else { self.player.togglePlayPause() }
             }
             return nil

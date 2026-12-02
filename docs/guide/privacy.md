@@ -18,7 +18,7 @@ your Claude and OpenRouter keys are kept in your keychain.
 | Deezer | Choosing an artist photo | The artist's name |
 | AcoustID | Only with your key, when fingerprinting | An audio fingerprint and the song's length |
 | AccurateRip | Checking rips | The disc's identifier |
-| Last.fm | Only when you connect it | What you play, and info lookups |
+| Last.fm | Only when you connect it | What you play (and the CDs and records you scrobble with Spin This), and info lookups |
 | Ticketmaster, JamBase | Only with your keys | Your artists' names and the area searched (a coarse cell around your ZIP code, not the code itself) |
 | Apple's geocoder | When you enter a ZIP code | The ZIP code |
 | Your library's catalog website | Only once you open Local Library CDs | Searches, and your card number and PIN if you sign in (sent only to that site) |

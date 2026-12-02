@@ -193,13 +193,7 @@ struct NowPlayingBar: View {
             AirPlayButton(player: player)
             QueueButton()
         }
-        .padding(.leading, 9).padding(.trailing, 20).padding(.vertical, 9)
-        .frame(maxWidth: 980)
-        // The panel colour over a blur, so the page barely shows through and the bar reads as one of the app's cards.
-        .background(.regularMaterial, in: Capsule())
-        .background(AppColor.card.opacity(0.88), in: Capsule())
-        .overlay(Capsule().strokeBorder(AppColor.separator, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.28), radius: 22, y: 10)
+        .playerCapsule()
         .overlay(alignment: .top) {
             if player.isDownloading {
                 Label("Downloading from iCloud…", systemImage: "icloud.and.arrow.down").font(.caption).foregroundStyle(.secondary)
@@ -217,6 +211,17 @@ struct NowPlayingBar: View {
 }
 
 extension View {
+    /// The floating player's surface: a capsule of the panel colour over a blur, so the page barely shows through and
+    /// the bar reads as one of the app's cards (`NowPlayingBar`, `SpinBar`).
+    func playerCapsule() -> some View {
+        padding(.leading, 9).padding(.trailing, 20).padding(.vertical, 9)
+            .frame(maxWidth: 980)
+            .background(.regularMaterial, in: Capsule())
+            .background(AppColor.card.opacity(0.88), in: Capsule())
+            .overlay(Capsule().strokeBorder(AppColor.separator, lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.28), radius: 22, y: 10)
+    }
+
     /// Room under a page's last row so it scrolls clear of the floating player.
     func playerClearance() -> some View { safeAreaPadding(.bottom, NowPlayingBar.clearance) }
 
