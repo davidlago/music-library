@@ -692,16 +692,8 @@ final class VinylController {
         let importer = VinylImporter(tools: model.tools)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("MusicLibrary-Vinyl-\(UUID().uuidString)")
         let release = self.release
-        let ownCover = model.coverURL(for: item)
         saveTask = Task {
-            var cover = await Task.detached { ownCover.flatMap { try? Data(contentsOf: $0) } }.value
-            if cover == nil, let release {
-                cover = (try? await model.coverArt.fetchFront(releaseId: release.id, releaseGroupId: release.releaseGroupId)) ?? nil
-            }
-            if cover == nil, item.releaseID == nil, let id = item.discogsReleaseID,
-               let image = try? await model.discogs.release(id: id).images.first {
-                cover = (try? await model.discogs.image(image)) ?? nil
-            }
+            let cover = await model.coverData(for: item, release: release)
             var saved = 0, failures: [String] = [], scrobbles: [Scrobble] = []
             let scrobbling = model.scrobbler.takesDigitizedVinyl
             for (n, cut) in cuts.enumerated() {

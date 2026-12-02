@@ -32,6 +32,8 @@ label, or say it isn't yours. The label, date bought and price can be filled in 
   it's inserted** (Settings ▸ General ▸ Physical Collection) to be asked instead.
 - **Catalog Without Ripping** adds the CD with its cover and ejects it (**Eject after cataloging**).
 - The rip is linked as soon as its first track is imported, so a cancelled rip leaves the item not ripped.
+- Ripped it with another ripper (an external drive that saves `TRK1.WAV`, `TRK2.WAV`…)? Use **Import Files…** on the
+  CD's page: see [Files for a CD or record you own](importing.md#files-for-a-cd-or-record-you-own).
 
 ## Checking rips with AccurateRip
 

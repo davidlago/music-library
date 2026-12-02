@@ -40,6 +40,8 @@ enum CollectionSheet: Identifiable {
     case discogsSync
     /// Spin This for the item with this id: put the CD or record on now, or scrobble a listen that's over.
     case spin(itemID: String)
+    /// Import Files… for the item with this id: the chosen files matched to its tracks.
+    case importFiles(itemID: String, urls: [URL])
 
     var id: String {
         switch self {
@@ -52,6 +54,7 @@ enum CollectionSheet: Identifiable {
         case .changeEdition(let id): "edition-\(id)"
         case .discogsSync: "discogs"
         case .spin(let id): "spin-\(id)"
+        case .importFiles(let id, _): "import-\(id)"
         }
     }
 }
@@ -1203,13 +1206,41 @@ final class AppModel {
     /// The item the Import page's files are the digital copy of, preset by Import a Transfer… on an item's page.
     var importLinkItemID: String?
 
-    /// Import Files… / Import a Transfer… for an item: chooses the files, with the item preset as what they're the
-    /// digital copy of.
+    /// Import Files… / Import a Transfer… for an item: chooses the files (or a folder of them), then matches each to a
+    /// track of the item's release in `MatchedFileImportSheet` before importing them as its digital copy.
     func importFiles(for item: CollectionItem) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.audio, .folder]
+        panel.prompt = "Choose"
+        panel.message = "Choose the files or the folder with \(item.album.isEmpty ? "this copy" : "“\(item.album)”")'s tracks"
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        collectionSheet = .importFiles(itemID: item.id, urls: panel.urls)
+    }
+
+    /// The Import page instead of matching files to tracks: each file looked up on MusicBrainz on its own, with the
+    /// item preset as what they're the digital copy of.
+    func importOnImportPage(_ urls: [URL], for item: CollectionItem) {
         importLinkItemID = item.id
-        // The queue takes it when the files are added; choosing none leaves nothing preset.
+        // The queue takes it when the files are added; adding none leaves nothing preset.
         defer { importLinkItemID = nil }
-        chooseFilesToImport()
+        importURLs(urls)
+    }
+
+    /// The cover for songs imported as a copy's digital copy: its own cover, else the release's on the Cover Art
+    /// Archive, else its Discogs release's first image.
+    func coverData(for item: CollectionItem, release: ReleaseInfo?) async -> Data? {
+        let own = coverURL(for: item)
+        if let data = await Task.detached(operation: { own.flatMap { try? Data(contentsOf: $0) } }).value { return data }
+        if let release, let data = try? await coverArt.fetchFront(releaseId: release.id, releaseGroupId: release.releaseGroupId) {
+            return data
+        }
+        if item.releaseID == nil, let id = item.discogsReleaseID, let image = try? await discogs.release(id: id).images.first {
+            return (try? await discogs.image(image)) ?? nil
+        }
+        return nil
     }
 
     /// Moves the items of an album whose album or album artist tags changed to its new key.

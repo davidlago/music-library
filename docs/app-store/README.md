@@ -128,6 +128,8 @@ Get the companion Mac app
 Your music comes from Music Library for Mac (free, macOS 14 or later): it catalogs your CDs and records, imports, rips and digitizes your music, then syncs both collections to your iPhone. Download it, and find the full documentation and the source code, at https://davidlago.github.io/music-library/
 ```
 
+**What's New in 1.42.0**: 1.42.0 only changed the Mac app, so use 1.41.0's text below (the live version is 1.36.2).
+
 **What's New in 1.41.0** (the live version is 1.36.2, so it covers 1.40.0's Open in Apple Music and 1.38.0's new look
 too; 1.39.0 only changed the Mac app):
 
@@ -332,7 +334,18 @@ Frame` default), captured with `screencapture -l <window id> -o -x` while in fro
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
 
-**What's New:** 1.40.0 is the Mac record's first version, so it has none. **What's New in 1.41.0:**
+**What's New:** 1.40.0 is the Mac record's first version, so it has none. **What's New in 1.42.0** (1.41.0 was never
+submitted, so it covers Spin This too):
+
+```
+Import Files: ripped a CD with another ripper, or transferred a record elsewhere? Click Import Files… on its page and match each file to a track, even files named only by number like TRK1.WAV. They're lined up by length, flagged when a length doesn't agree, tagged as their tracks, and WAV and AIFF are saved as FLAC.
+
+Spin This: playing a CD or record on your own turntable or CD player? Click Spin This on its page and it's scrobbled to Last.fm too. Put it on now and Music Library follows along by the track lengths (Now Spinning takes the player's place and waits for you to flip at the end of each side), or tick what you already heard and when you finished.
+
+The Import page's bars and Import button no longer sit under the player.
+```
+
+**What's New in 1.41.0** (never submitted: 1.42.0's text includes it):
 
 ```
 Spin This: playing a CD or record on your own turntable or CD player? Click Spin This on its page and it's scrobbled to Last.fm too. Put it on now and Music Library follows along by the track lengths (Now Spinning takes the player's place and waits for you to flip at the end of each side), or tick what you already heard and when you finished.
