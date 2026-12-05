@@ -4,6 +4,14 @@ import Testing
 
 /// Answers Discogs API requests from fixtures (real responses for Kind of Blue: master 5460, its vinyl versions,
 /// release 6276183; price suggestions and the collection follow Discogs' documented schemas).
+/// The requests a transport that refuses everything was sent.
+final class RefusedCalls: @unchecked Sendable {
+    private let lock = NSLock()
+    private var requests: [URLRequest] = []
+    func add(_ r: URLRequest) { lock.withLock { requests.append(r) } }
+    var all: [URLRequest] { lock.withLock { requests } }
+}
+
 final class PriceGuideTransport: @unchecked Sendable {
     private let lock = NSLock()
     private(set) var paths: [String] = []
@@ -160,6 +168,41 @@ final class PriceGuideTransport: @unchecked Sendable {
         #expect(!guide.found)
         #expect(!guide.hasPrices)
         #expect(guide.summary.hasPrefix("Discogs has nothing matching “Nothing” by Nobody on CD."))
+    }
+
+    /// Discogs refusing (no token since December 2026, or one it doesn't accept) isn't "not on Discogs": the guide
+    /// says so once, and nothing made from it may replace a value or check that's known.
+    @Test func aRefusalSaysNothing() async {
+        let calls = RefusedCalls()
+        let refuse: DiscogsCollectionClient.Transport = { request in
+            calls.add(request)
+            return (Data(#"{"message":"You must authenticate to access this resource."}"#.utf8), 401)
+        }
+        let request = PriceGuideRequest(artist: "Miles Davis", album: "Kind of Blue", format: .vinyl, barcode: "074646493526")
+        let anonymous = PriceGuides(token: nil, username: nil, currency: "USD", transport: refuse)
+        let guide = await anonymous.guide(for: request)
+        #expect(!guide.found && guide.discogsRefused && guide.saysNothing)
+        #expect(guide.notes == [DiscogsError.accountNeeded.localizedDescription])
+        #expect(guide.summary.hasPrefix("Discogs couldn't be read") && !guide.summary.contains("has nothing matching"))
+        #expect(!calls.all.isEmpty && calls.all.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+
+        let one = await anonymous.editionGuide(for: PriceGuideRequest(artist: "", album: "", releaseID: 6276183))
+        #expect(one.saysNothing && one.notes == [DiscogsError.accountNeeded.localizedDescription])
+
+        // A token Discogs doesn't accept: the same, worded for the token.
+        let refused = PriceGuides(token: String(repeating: "a", count: 40), username: "example_user", currency: "USD", transport: refuse)
+        let withToken = await refused.guide(for: request)
+        #expect(withToken.saysNothing && withToken.notes.allSatisfy { $0.contains("access token") })
+        let oneWithToken = await refused.editionGuide(for: PriceGuideRequest(artist: "", album: "", releaseID: 6276183))
+        #expect(oneWithToken.saysNothing)
+
+        // The Buy List takes no check from it, and a real "nothing found" is still that.
+        var wanted = WantedAlbum(artist: "Miles Davis", album: "Kind of Blue", format: .vinyl)
+        wanted.take(guide)
+        #expect(wanted.checks.isEmpty)
+        let empty = PriceGuides(token: nil, username: nil, currency: "USD", transport: { _ in (Data(#"{"results":[]}"#.utf8), 200) })
+        let nothing = await empty.guide(for: request)
+        #expect(!nothing.found && !nothing.discogsRefused && !nothing.saysNothing)
     }
 
     @Test func requestsKeepOnlyValidIDs() {

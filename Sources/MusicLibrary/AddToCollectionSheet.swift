@@ -47,6 +47,8 @@ final class EditionSearch {
     private(set) var message: String?
     /// The last search found nothing (rather than failing).
     private(set) var foundNothing = false
+    /// Discogs refused the last search: it wants an account (or didn't accept the token), set in Settings ▸ Discogs.
+    private(set) var needsDiscogsAccount = false
     /// The text, medium and source the results are for.
     private(set) var searched: (text: String, medium: CollectionMedium, source: Source)?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -69,6 +71,7 @@ final class EditionSearch {
         searching = true
         message = nil
         foundNothing = false
+        needsDiscogsAccount = false
         task = Task {
             do {
                 let found = switch from {
@@ -88,7 +91,14 @@ final class EditionSearch {
                 guard !Task.isCancelled else { return }
                 results = []
                 searched = (query.text, medium, chosen)
-                message = "Search failed: \(error.localizedDescription)"
+                switch error {
+                case DiscogsError.accountNeeded, DiscogsError.unauthorized:
+                    // Not a failed search: Discogs wants the account from Settings ▸ Discogs.
+                    message = error.localizedDescription
+                    needsDiscogsAccount = true
+                default:
+                    message = "Search failed: \(error.localizedDescription)"
+                }
                 searching = false
             }
         }
@@ -101,6 +111,7 @@ final class EditionSearch {
         searched = nil
         message = nil
         foundNothing = false
+        needsDiscogsAccount = false
         searching = false
     }
 
@@ -108,7 +119,7 @@ final class EditionSearch {
         guard thumbnails[edition.id] == nil else { return }
         let data: Data?
         if edition.isDiscogs {
-            // Discogs' search gives no pictures without an account: the release's comes once it's looked up.
+            // A Discogs result's own picture, or the release's once it's looked up.
             guard let url = edition.thumbnail else { return }
             data = try? await model.discogs.image(url)
         } else {
@@ -216,6 +227,9 @@ struct EditionResults: View {
                         if search.foundNothing, search.source == .musicBrainz {
                             Button("Search Discogs") { search.source = .discogs }
                         }
+                        if search.needsDiscogsAccount {
+                            SettingsLink { Text("Open Settings…") }
+                        }
                     }
                     .padding()
                 } else if search.results.isEmpty {
@@ -228,6 +242,10 @@ struct EditionResults: View {
         // The same words on the other site.
         .onChange(of: search.source) {
             if search.searched != nil, !search.text.trimmingCharacters(in: .whitespaces).isEmpty { run() }
+        }
+        // Connected in Settings while the sheet waited: the search Discogs refused, again.
+        .onChange(of: model.discogsSync.isConnected) { _, connected in
+            if connected, search.needsDiscogsAccount, !search.text.trimmingCharacters(in: .whitespaces).isEmpty { run() }
         }
         .onChange(of: selection) {
             guard let e = search.results.first(where: { $0.id == selection }), e.isDiscogs else { return }

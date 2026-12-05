@@ -320,6 +320,8 @@ struct DiscogsSettings: View {
         @Bindable var store = model.discogsSync
         Form {
             Section {
+                Text("Discogs now asks for an account for everything Music Library reads from it: searching Discogs in Add to Collection and Change Edition…, the track lists and runouts of copies found there, the Shop's search and prices, and what your copies are worth.")
+                    .font(.callout).foregroundStyle(.secondary)
                 Text("Sync to Discogs adds the CDs and records in your physical collection to your collection on Discogs. It goes one way: your collection here is never changed, and nothing is removed from Discogs unless you tick it.")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -349,7 +351,7 @@ struct DiscogsSettings: View {
             } header: {
                 ListHeader("Account")
             } footer: {
-                Text("The token is stored in your keychain on this Mac and sent only to Discogs, and to your iPhone when you sync (the Shop there uses it for suggested prices and your Discogs collection).")
+                Text("The token is stored in your keychain on this Mac and sent only to Discogs, and to your iPhone when you sync (the Shop and your copies' values there need it too).")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if store.isConnected {
@@ -369,7 +371,7 @@ struct DiscogsSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 420)
+        .frame(height: 480)
         .onAppear { store.loadFolders() }
     }
 }

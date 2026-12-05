@@ -12,7 +12,7 @@ struct ShopSettings: View {
         let discogs = model.discogsSync
         Form {
             Section {
-                Text("The Shop's price guide shows what an album sells for: Discogs' marketplace (the cheapest copies and how many people have and want each edition) and eBay's listings. With your Discogs account it adds Discogs' suggested prices by condition and the versions already in your Discogs collection; signed in to eBay, it adds what copies actually sold for recently.")
+                Text("The Shop's price guide shows what an album sells for: Discogs' marketplace (the cheapest copies and how many people have and want each edition) and eBay's listings. Discogs now asks for an account for any of it; yours also adds Discogs' suggested prices by condition and the versions already in your Discogs collection. Signed in to eBay, it adds what copies actually sold for recently.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {

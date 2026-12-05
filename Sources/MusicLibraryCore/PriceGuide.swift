@@ -172,14 +172,27 @@ public struct PriceGuide: Hashable, Sendable, Identifiable {
     public var ebayForSale: EbayPriceSummary?
     /// What couldn't be read, and why.
     public var notes: [String] = []
+    /// Discogs refused a request (no account, or the token wasn't accepted). With nothing `found` either, the guide
+    /// says nothing about the album: it mustn't be recorded as "not on Discogs" (`saysNothing`).
+    public var discogsRefused = false
     /// The currency of the lowest prices (suggestions are in the account's selling currency).
     public var currency = "USD"
 
     public init(request: PriceGuideRequest) { self.request = request }
 
     public var found: Bool { masterID != nil || !editions.isEmpty }
+    /// Discogs refused to answer, so this isn't a "not found": a value or check made from it would replace what's
+    /// known with nothing.
+    public var saysNothing: Bool { discogsRefused && !found }
     /// Anything to show: Discogs found it, or eBay has copies.
     public var hasPrices: Bool { found || ebaySold?.isEmpty == false || ebayForSale?.isEmpty == false }
+
+    static func isRefusal(_ error: Error) -> Bool {
+        switch error {
+        case DiscogsError.accountNeeded, DiscogsError.unauthorized: true
+        default: false
+        }
+    }
 
     public var webURL: URL? {
         if let masterID { return URL(string: "https://www.discogs.com/master/\(masterID)") }
@@ -311,6 +324,10 @@ public struct PriceGuide: Hashable, Sendable, Identifiable {
     /// The guide as text, for the Radio DJ.
     public var summary: String {
         let ebay = [ebaySold, ebayForSale].compactMap { $0?.summary }
+        // Refused isn't "nothing there": the notes say why.
+        if saysNothing {
+            return (["Discogs couldn't be read, so there are no Discogs prices for this."] + ebay + notes).joined(separator: "\n")
+        }
         guard found else {
             var text = "Discogs has nothing matching \(request.album.isEmpty ? "that" : "“\(request.album)”")\(request.artist.isEmpty ? "" : " by \(request.artist)")"
             text += request.format == .any ? "." : " on \(request.format.name)."
@@ -607,7 +624,7 @@ public actor PriceGuides {
     public nonisolated var readsEbay: Bool { ebay != nil }
 
     /// `token`/`username`: the user's account (checked with `DiscogsToken.cleaned`/`DiscogsIdentity.isValidUsername`);
-    /// without them the public figures only, at Discogs' lower anonymous rate.
+    /// without a token Discogs refuses every request since December 2026 (the guide's notes say to connect one).
     /// `discogsPages` reads release pages for what a pressing has sold for (`withSales`; nil: not at all).
     public init(token: String?, username: String?, currency: String, ebay: EbayReader? = nil,
                 discogsPages: DiscogsPageReader? = nil,
@@ -722,7 +739,11 @@ public actor PriceGuides {
             guide.thumbnail = release.thumbnail
         } catch DiscogsError.busy {
             guide.notes.append("Discogs is busy (too many requests); try again in a minute.")
+        } catch DiscogsError.accountNeeded {
+            guide.discogsRefused = true
+            guide.notes.append(DiscogsError.accountNeeded.localizedDescription)
         } catch {
+            guide.discogsRefused = PriceGuide.isRefusal(error)
             guide.notes.append("Couldn't read the edition from Discogs (\(error.localizedDescription)).")
         }
         return guide
@@ -737,8 +758,11 @@ public actor PriceGuides {
             let message = switch error {
             case DiscogsError.busy: "Discogs is busy (too many requests): \(what) wasn't read; try again in a minute."
             case DiscogsError.unauthorized: "Discogs didn't accept the access token: \(what) wasn't read."
+            // Every request fails the same way without an account: said once.
+            case DiscogsError.accountNeeded: DiscogsError.accountNeeded.localizedDescription
             default: "Couldn't read \(what) from Discogs (\(error.localizedDescription))."
             }
+            if PriceGuide.isRefusal(error) { guide.discogsRefused = true }
             if !guide.notes.contains(message) { guide.notes.append(message) }
         }
 

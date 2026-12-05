@@ -912,7 +912,8 @@ public enum CDOfferMatcher {
     }
 }
 
-/// Discogs' public marketplace summary for a release (`/marketplace/stats/<id>`, no sign-in).
+/// Discogs' marketplace summary for a release (`/marketplace/stats/<id>`; like the rest of the API, only with a
+/// token since December 2026).
 public struct DiscogsMarketStats: Hashable, Sendable {
     public var forSale: Int
     public var lowest: Money?

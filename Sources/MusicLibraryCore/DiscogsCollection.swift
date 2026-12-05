@@ -8,8 +8,9 @@ import Foundation
 // is taken off Discogs unless the user ticks it. Which instance is which item is kept in `discogs_sync`, a Mac-only
 // table (like `rip_checks`), with the release each item was matched to.
 //
-// Discogs' API needs the user's personal access token (Settings ▸ Developers on discogs.com) for their collection;
-// it's kept in the keychain (`DiscogsToken.keychainAccount`). Authenticated requests may go at 60 a minute.
+// Discogs' API needs the user's personal access token (Settings ▸ Developers on discogs.com) for their collection
+// and, since December 2026, for everything else too; it's kept in the keychain (`DiscogsToken.keychainAccount`).
+// Authenticated requests may go at 60 a minute.
 
 /// A Discogs personal access token, sent in the Authorization header.
 public enum DiscogsToken {
@@ -24,6 +25,12 @@ public enum DiscogsToken {
         }
         return t
     }
+
+    /// The token the user connected on this device (the Mac's Settings ▸ Discogs, or handed to the phone), if any.
+    public static var stored: String? { KeychainStore.app.string(for: keychainAccount).flatMap(cleaned) }
+
+    /// The Authorization header's value for a cleaned token.
+    public static func header(_ token: String) -> String { "Discogs token=\(token)" }
 }
 
 /// The account a token belongs to (`/oauth/identity`).
@@ -253,8 +260,8 @@ public actor DiscogsCollectionClient {
     /// Pages of a master's versions read at most (300 releases).
     static let maxVersionPages = 3
 
-    /// `token` must be one `DiscogsToken.cleaned` accepts. Without one only the database can be read, at 25 requests a
-    /// minute (pass a smaller `window`).
+    /// `token` must be one `DiscogsToken.cleaned` accepts. Without one Discogs refuses every request
+    /// (`DiscogsError.accountNeeded`; before December 2026 the database could be read, at 25 requests a minute).
     public init(token: String?, transport: Transport? = nil, window: Int = 50, period: TimeInterval = 60) {
         self.token = token
         self.transport = transport ?? { request in
@@ -390,12 +397,12 @@ public actor DiscogsCollectionClient {
         request.httpMethod = method
         request.setValue(AppInfo.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.discogs.v2.discogs+json", forHTTPHeaderField: "Accept")
-        if let token { request.setValue("Discogs token=\(token)", forHTTPHeaderField: "Authorization") }
+        if let token { request.setValue(DiscogsToken.header(token), forHTTPHeaderField: "Authorization") }
         request.timeoutInterval = 30
         let (data, code) = try await transport(request)
         switch code {
         case 200, 201, 204: return data
-        case 401, 403: throw DiscogsError.unauthorized
+        case 401, 403: throw token == nil ? DiscogsError.accountNeeded : DiscogsError.unauthorized
         case 429: throw DiscogsError.busy
         default: throw DiscogsError.http(code)
         }

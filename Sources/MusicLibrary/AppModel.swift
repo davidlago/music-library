@@ -311,7 +311,8 @@ final class AppModel {
     @ObservationIgnored let musicBrainz: MusicBrainzClient
     @ObservationIgnored let coverArt = CoverArtClient()
     /// Editions MusicBrainz doesn't list, and their track lists.
-    @ObservationIgnored let discogs = DiscogsClient()
+    /// Sends the token from Settings ▸ Discogs while there is one (Discogs refuses requests without it).
+    @ObservationIgnored let discogs = DiscogsClient(token: { DiscogsToken.stored })
     @ObservationIgnored let outputMatcher = OutputMatcher()
     @ObservationIgnored let player: Player
     /// Apple Music previews of catalog CDs.

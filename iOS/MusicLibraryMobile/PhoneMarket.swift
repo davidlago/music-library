@@ -173,6 +173,9 @@ final class PhoneMarket {
             let guide = await guides.withSales(await guides.guide(for: request))
             pricing.remove(item.id)
             itemGuides[item.id] = guide
+            // Discogs refused (no account handed over, or a token it didn't accept): the page says so, and the value
+            // the copy had stays (a newer empty one here would hide the Mac's).
+            guard !guide.saysNothing else { return }
             localValues[item.id] = CollectionValue(itemID: item.id, guide: guide, grade: item.mediaGrade)
             saveValues()
             rebuild()

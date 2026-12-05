@@ -67,9 +67,7 @@ final class DiscogsSyncStore {
         folders.first { $0.id == folderID }?.name ?? (folderID == DiscogsFolder.uncategorized ? "Uncategorized" : "Folder \(folderID)")
     }
 
-    private var token: String? {
-        KeychainStore.app.string(for: DiscogsToken.keychainAccount).flatMap(DiscogsToken.cleaned)
-    }
+    private var token: String? { DiscogsToken.stored }
 
     // MARK: Account
 

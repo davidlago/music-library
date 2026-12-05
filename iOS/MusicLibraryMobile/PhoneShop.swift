@@ -199,7 +199,7 @@ struct ShopSettingsSection: View {
         } header: {
             ListHeader("Shop")
         } footer: {
-            Text("The price guide uses Discogs and eBay. Connect Discogs on your Mac (Settings ▸ Discogs) and sync to add its suggested prices by condition and the versions in your Discogs collection. eBay shows sold listings only when you're signed in: you sign in on eBay's own page, and Music Library keeps only eBay's cookies, never your password.")
+            Text("The Shop searches Discogs, and its price guide uses Discogs and eBay. Discogs now asks for an account: connect yours on your Mac (Settings ▸ Discogs) and sync, which also adds its suggested prices by condition and the versions in your Discogs collection. eBay shows sold listings only when you're signed in: you sign in on eBay's own page, and Music Library keeps only eBay's cookies, never your password.")
         }
         .listRowBackground(AppColor.card)
         .sheet(isPresented: $signingIn) {
