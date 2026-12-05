@@ -16,6 +16,8 @@ final class CollectionValueStore {
     private(set) var fullGuides: [String: PriceGuide] = [:]
     private(set) var pricing: Set<String> = []
     private(set) var progress: (done: Int, total: Int)?
+    /// Why Update Values stopped early (Discogs refused: no account, or the token wasn't accepted).
+    private(set) var problem: String?
 
     @ObservationIgnored var database: () -> Database? = { nil }
     @ObservationIgnored var priceGuides: () -> PriceGuides? = { nil }
@@ -54,6 +56,8 @@ final class CollectionValueStore {
             let guide = await guides.withSales(await guides.guide(for: request))
             pricing.remove(item.id)
             fullGuides[item.id] = guide
+            // Discogs refused (no account, or a token it didn't accept): the page says so, and the value it had stays.
+            guard !guide.saysNothing else { return }
             save([CollectionValue(itemID: item.id, guide: guide, grade: item.mediaGrade)])
         }
     }
@@ -69,6 +73,7 @@ final class CollectionValueStore {
         }
         guard !items.isEmpty else { return }
         let matches = discogsMatches()
+        problem = nil
         progress = (0, items.count)
         bulk = Task {
             var batch: [CollectionValue] = []
@@ -78,6 +83,11 @@ final class CollectionValueStore {
                 let guide = await guides.withSales(await guides.editionGuide(for: CollectionValue.request(for: item, discogsMatch: matches[item.id])))
                 pricing.remove(item.id)
                 if Task.isCancelled { break }
+                // Discogs refused: every copy would get the same answer, and none of it is a value.
+                if guide.saysNothing {
+                    problem = guide.notes.first
+                    break
+                }
                 // Discogs busy: stop rather than record nothing for the rest.
                 if !guide.hasPrices, guide.notes.contains(where: { $0.contains("busy") }) {
                     try? await Task.sleep(for: .seconds(60))

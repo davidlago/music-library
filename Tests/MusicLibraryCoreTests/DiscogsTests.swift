@@ -8,8 +8,13 @@ final class DiscogsStub: URLProtocol, @unchecked Sendable {
     final class Log: @unchecked Sendable {
         private let lock = NSLock()
         private var urls: [URL] = []
-        func append(_ u: URL) { lock.lock(); urls.append(u); lock.unlock() }
+        private var authorizations: [URL: String] = [:]
+        func append(_ u: URL, authorization: String?) {
+            lock.lock(); urls.append(u); authorizations[u] = authorization ?? ""; lock.unlock()
+        }
         func all() -> [URL] { lock.lock(); defer { lock.unlock() }; return urls }
+        /// The Authorization header of the last request for `url` ("" without one; nil when it wasn't asked for).
+        func authorization(_ url: String) -> String? { lock.lock(); defer { lock.unlock() }; return authorizations[URL(string: url)!] }
     }
 
     static let log = Log()
@@ -25,7 +30,7 @@ final class DiscogsStub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
-        Self.log.append(url)
+        Self.log.append(url, authorization: request.value(forHTTPHeaderField: "Authorization"))
         let items = Dictionary((URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") },
                                uniquingKeysWith: { a, _ in a })
         var body = Data(#"{"pagination":{"items":0},"results":[]}"#.utf8)
@@ -34,6 +39,8 @@ final class DiscogsStub: URLProtocol, @unchecked Sendable {
         case "/releases/2772432": body = (try? TestSupport.fixture("discogs_release_kindofblue")) ?? body
         case "/releases/8961614": body = (try? TestSupport.fixture("discogs_release_wall")) ?? body
         case "/releases/429": status = 429
+        // Discogs since December 2026: no token (or one it doesn't know), no answer.
+        case "/releases/401", "/releases/4010": status = 401; body = Data(#"{"message":"You must authenticate to access this resource."}"#.utf8)
         case "/database/search":
             if items["barcode"] != nil { body = (try? TestSupport.fixture("discogs_search_barcode_astley")) ?? body }
             if items["q"]?.lowercased().contains("kind of blue") == true { body = (try? TestSupport.fixture("discogs_search_kindofblue_vinyl")) ?? body }
@@ -215,6 +222,34 @@ final class DiscogsStub: URLProtocol, @unchecked Sendable {
         #expect(last.last?.contains(.init(name: "catno", value: "CL 1355")) == true && last.last?.contains(.init(name: "format", value: "CD")) == true)
 
         await #expect(throws: DiscogsError.busy) { try await client.release(id: 429) }
+    }
+
+    /// Discogs refuses requests without a token (December 2026), so the client sends the user's when there is one.
+    @Test func clientSendsTheToken() async throws {
+        let token = String(repeating: "b", count: 40)
+        let client = DiscogsClient(session: DiscogsStub.session, token: { "  \(token)\n" })
+        _ = try await client.searchEditions(CollectionReleaseQuery(text: "kind of blue with a token", medium: .vinyl))
+        let search = "https://api.discogs.com/database/search?type=release&per_page=50&format=Vinyl&q=kind%20of%20blue%20with%20a%20token"
+        #expect(DiscogsStub.log.authorization(search) == "Discogs token=\(token)")
+        // Pictures are on another host, which never gets it.
+        _ = try await client.image(URL(string: "https://i.discogs.com/with-a-token.jpeg")!)
+        #expect(DiscogsStub.log.authorization("https://i.discogs.com/with-a-token.jpeg") == "")
+        // Refused with the token: it's the token.
+        await #expect(throws: DiscogsError.unauthorized) { try await client.release(id: 401) }
+        #expect(DiscogsStub.log.authorization("https://api.discogs.com/releases/401") == "Discogs token=\(token)")
+
+        // Something that isn't a token never goes in a header.
+        let odd = DiscogsClient(session: DiscogsStub.session, token: { "not a token\r\nX-Injected: 1" })
+        await #expect(throws: DiscogsError.accountNeeded) { try await odd.release(id: 4010) }
+        #expect(DiscogsStub.log.authorization("https://api.discogs.com/releases/4010") == "")
+    }
+
+    @Test func clientSaysWhenDiscogsWantsAnAccount() async throws {
+        let client = DiscogsClient(session: DiscogsStub.session)
+        await #expect(throws: DiscogsError.accountNeeded) { try await client.release(id: 4010) }
+        let message = try #require(DiscogsError.accountNeeded.errorDescription)
+        #expect(message.contains("Settings ▸ Discogs") && !message.contains("401"))
+        #expect(DiscogsError.accountNeeded.errorDescription != DiscogsError.unauthorized.errorDescription)
     }
 
     @Test func clientStaysUnderTheLimit() async throws {

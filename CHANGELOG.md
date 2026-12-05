@@ -7,6 +7,20 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.42.1
+
+- **Searching Discogs works again.** Discogs now refuses everything asked without an account, so searching Discogs in
+  Add to Collection or **Change Edition…** failed with "HTTP 401". Those lookups now use the Discogs account you connect
+  in **Settings ▸ Discogs** (the personal access token Sync to Discogs and the Shop already use): the edition search,
+  **Discogs' Runouts…**, the track lists of copies found on Discogs, and the Shop's Discogs summary of an edition.
+  Without an account the search says to connect one, with a button that opens Settings, and runs again once you have.
+  See
+  [Adding to your collection](https://github.com/davidlago/music-library/blob/main/docs/guide/physical-collection.md#adding-to-your-collection).
+- A copy's value is no longer replaced by "nothing on Discogs" when Discogs refuses to answer (no account connected, or
+  a token it no longer accepts), on the Mac and the iPhone: the page says why and keeps the value it had, and
+  **Update Values** stops and says why instead of going through every copy.
+- The Shop, the price guide and the Radio DJ say when Discogs needs an account instead of "nothing on Discogs matches".
+
 ## 1.42.0
 
 - **Import Files…** on a CD's page (and **Import a Transfer…** on a record's) now matches the files to the copy's tracks

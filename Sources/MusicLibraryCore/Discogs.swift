@@ -1,15 +1,21 @@
 import Foundation
 
-// Discogs' database (api.discogs.com, no key): a second place to find the edition you own when MusicBrainz doesn't
+// Discogs' database (api.discogs.com): a second place to find the edition you own when MusicBrainz doesn't
 // list it, which is often the case for records. Add to Collection and Change Edition… search it by barcode, words or
 // catalog number, or look up a pasted release link; the release picked gives the item its details, cover and track
 // list (`CollectionItem.discogsReleaseID`, read again for the album info and for Digitize Vinyl).
+//
+// Since December 2026 Discogs answers every API request without a token with 401 (it used to allow 25 a minute), so
+// the client sends the user's personal access token (Settings ▸ Discogs) when there is one, and says an account is
+// needed when there isn't.
 
 public enum DiscogsError: Error, LocalizedError, Equatable {
-    /// 429: Discogs allows 25 requests a minute without a key.
+    /// 429: too many requests in a minute.
     case busy
-    /// 401/403 from the collection API: the personal access token was refused.
+    /// 401/403 to a request sent with the personal access token: it was refused.
     case unauthorized
+    /// 401/403 to a request sent without a token: Discogs wants an account.
+    case accountNeeded
     case http(Int)
     case badResponse
 
@@ -17,6 +23,12 @@ public enum DiscogsError: Error, LocalizedError, Equatable {
         switch self {
         case .busy: "Discogs is busy. Try again in a minute."
         case .unauthorized: "Discogs didn't accept your access token. Check it in Settings ▸ Discogs."
+        case .accountNeeded:
+            #if os(macOS)
+            "Discogs now asks for an account. Connect yours in Settings ▸ Discogs, then try again."
+            #else
+            "Discogs now asks for an account. Connect yours in the Mac app (Settings ▸ Discogs), then sync your iPhone."
+            #endif
         case .http(let code): "Discogs answered with an error (HTTP \(code))."
         case .badResponse: "Discogs sent something unexpected."
         }
@@ -393,19 +405,24 @@ public enum DiscogsParser {
     }
 }
 
-/// Discogs' database API without a key: at most 25 requests a minute, so requests are spaced to stay under it
-/// (`window` of them in any `period`), and a 429 says to try again later.
+/// Discogs' database API. Requests are spaced (`window` of them in any `period`; well under the 60 a minute a token
+/// allows, since Sync to Discogs and the Shop use the same token at the same time), and a 429 says to try again later.
+/// `token` is asked before every request (the user can connect or disconnect while the app runs) and its answer goes
+/// through `DiscogsToken.cleaned`; a request Discogs refuses throws `accountNeeded` without one, `unauthorized` with.
 public actor DiscogsClient {
     public static let baseURL = "https://api.discogs.com"
     private let session: URLSession
     private let window: Int
     private let period: TimeInterval
+    private let token: @Sendable () -> String?
     private var recent: [Date] = []
 
-    public init(session: URLSession = .shared, window: Int = 20, period: TimeInterval = 60) {
+    public init(session: URLSession = .shared, window: Int = 20, period: TimeInterval = 60,
+                token: @escaping @Sendable () -> String? = { nil }) {
         self.session = session
         self.window = window
         self.period = period
+        self.token = token
     }
 
     /// Editions matching what the user typed, at most 50: a pasted release link, a barcode lookup, else the words,
@@ -433,7 +450,7 @@ public actor DiscogsClient {
         return try DiscogsParser.parseRelease(try await get(url))
     }
 
-    /// A release's image (not counted against the API's limit: it's another host).
+    /// A release's image (not counted against the API's limit: it's another host, which never gets the token).
     public func image(_ url: URL) async throws -> Data? {
         guard DiscogsLink.isImageURL(url) else { return nil }
         var request = URLRequest(url: url)
@@ -467,11 +484,14 @@ public actor DiscogsClient {
         var request = URLRequest(url: url)
         request.setValue(AppInfo.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.discogs.v2.discogs+json", forHTTPHeaderField: "Accept")
+        let token = token().flatMap(DiscogsToken.cleaned)
+        if let token { request.setValue(DiscogsToken.header(token), forHTTPHeaderField: "Authorization") }
         request.timeoutInterval = 20
         let (data, response) = try await session.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch code {
         case 200: return data
+        case 401, 403: throw token == nil ? DiscogsError.accountNeeded : DiscogsError.unauthorized
         case 429: throw DiscogsError.busy
         default: throw DiscogsError.http(code)
         }

@@ -39,7 +39,7 @@ public struct PriceGuideView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            if !guide.hasPrices {
+            if !guide.hasPrices, !guide.saysNothing {
                 Text("Nothing on Discogs\(guide.ebayForSale == nil ? "" : " or eBay") matches \(guide.request.album.isEmpty ? "this" : "“\(guide.request.album)”")\(guide.request.format == .any ? "" : " on \(guide.request.format.name)").")
                     .font(.callout).foregroundStyle(.secondary)
             }

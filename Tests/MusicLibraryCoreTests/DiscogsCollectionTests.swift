@@ -150,6 +150,10 @@ final class DiscogsAccountStub: @unchecked Sendable {
         // Already gone counts as removed.
         try await client.remove(instance(6, release: 5), username: "example_user")
         await #expect(throws: DiscogsError.busy) { try await client.add(releaseID: 9, folderID: 1, username: "example_user") }
+        // Without a token a refusal is about the account, not about a token.
+        let anonymous = DiscogsCollectionClient(token: nil, transport: stub.transport)
+        await #expect(throws: DiscogsError.accountNeeded) { try await anonymous.identity() }
+        #expect(stub.all.last?.value(forHTTPHeaderField: "Authorization") == nil)
     }
 
     // MARK: Matching

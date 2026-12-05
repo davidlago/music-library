@@ -23,11 +23,11 @@ your Claude and OpenRouter keys are kept in your keychain.
 | Apple's geocoder | When you enter a ZIP code | The ZIP code |
 | Your library's catalog website | Only once you open Local Library CDs | Searches, and your card number and PIN if you sign in (sent only to that site) |
 | Apple's iTunes Search | When you open an album or copy page (for Open in Apple Music, once per album while the app runs, unless MusicBrainz already links it), a library CD you don't own or an album in the Shop, or ask for a song preview | The album, artist, barcode or song |
-| Discogs | When you search it for an edition you own, and for the track lists of copies found there | What you type (barcode, words or catalog number) and release IDs |
+| Discogs (your account) | Only with your token (Discogs answers nothing without one), when you search it for an edition you own, and for the track lists of copies found there | What you type (barcode, words or catalog number) and release IDs |
 | Discogs (your account) | Only with your token, when you sync to Discogs | The CDs and records you add or remove there, and barcodes to find their releases |
-| Discogs, eBay, CDandLP, Alibris, Frankfurter | Only when you shop for a CD or record | Its barcode, catalog number or names |
-| Discogs, eBay | When you refresh your Buy List's prices | The album's names, barcode, catalog number or Discogs IDs |
-| Discogs | When you open a CD's or record's page (its value, at most daily) or choose Update Values | The album's names, barcode, catalog number or Discogs IDs; the pressing's Discogs page is opened for what it sold for |
+| Discogs (with your token), eBay, CDandLP, Alibris, Frankfurter | Only when you shop for a CD or record | Its barcode, catalog number or names |
+| Discogs (with your token), eBay | When you refresh your Buy List's prices | The album's names, barcode, catalog number or Discogs IDs |
+| Discogs (with your token) | When you open a CD's or record's page (its value, at most daily) or choose Update Values | The album's names, barcode, catalog number or Discogs IDs; the pressing's Discogs page is opened for what it sold for |
 | Discogs (your account), eBay (signed in) | Only for the Shop's price guide, if you connected Discogs or signed in to eBay | The album's names and Discogs IDs; Discogs reads your collection to see which versions you own. eBay gets its own cookies from the sign-in you made on its page (the app never sees your password) |
 | Anthropic (Claude API) | Only with your key, while the Radio DJ is on the air | The page's details, your questions, photos you show it (without location or camera details) and the rows of collection searches it runs |
 | OpenRouter (and the model's provider) | Only with your key and an OpenRouter model chosen, while the Radio DJ is on the air | The same as Anthropic above |
@@ -53,7 +53,7 @@ talks to:
 - **Apple's iTunes Search**, for previews of songs the DJ mentions and of an album's songs in the Shop, and to find an
   album or copy page's album on Apple Music when you open it: the album's name, artist and barcode.
 - **Discogs and eBay**, only when you look something up in the Shop, refresh your Buy List's prices or open a CD's or
-  record's page (for what it's worth, at most once a day, from Discogs only): the album's names or the barcode you typed or scanned. With the Discogs token your Mac hands over (in the keychain), Discogs also reads your Discogs collection;
+  record's page (for what it's worth, at most once a day, from Discogs only): the album's names or the barcode you typed or scanned. Discogs is asked with the token your Mac hands over (in the keychain; nothing is read from Discogs without it) and also reads your Discogs collection;
   signed in to eBay (optional), eBay gets its own cookies, never your password through the app. Recent finds stay on
   the phone. The camera is used for barcodes only while the scanner is open; barcode images aren't kept or sent.
 

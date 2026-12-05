@@ -420,7 +420,8 @@ final class CDShopStore {
         let requests = CDShopURLs.requests(for: target)
         if !requests.contains(where: { $0.shop == .discogs }) { shopStates[.discogs] = .notLinked }
         if target.edition != nil, let release = target.links.discogsRelease {
-            Task { discogsStats = await Self.stats(release: release) }
+            let token = discogsAccount().token
+            Task { discogsStats = await Self.stats(release: release, token: token) }
         }
         // Stores in parallel; each store's pages one after another.
         let byShop = Dictionary(grouping: requests, by: \.shop)
@@ -578,10 +579,14 @@ final class CDShopStore {
 
     func dollars(_ offer: CDOffer) -> Decimal? { offer.totalDollars(rates) }
 
-    private static func stats(release: Int) async -> DiscogsMarketStats? {
+    /// Discogs answers only with the account's token (nil without one: the line isn't shown).
+    private static func stats(release: Int, token: String?) async -> DiscogsMarketStats? {
         guard let url = DiscogsMarketStats.url(release: release) else { return nil }
         var request = URLRequest(url: url)
         request.setValue(AppInfo.userAgent, forHTTPHeaderField: "User-Agent")
+        if let token = token.flatMap(DiscogsToken.cleaned) {
+            request.setValue(DiscogsToken.header(token), forHTTPHeaderField: "Authorization")
+        }
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? DiscogsMarketStats.parse(data)

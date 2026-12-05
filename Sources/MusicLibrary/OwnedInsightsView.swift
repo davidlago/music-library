@@ -34,8 +34,8 @@ struct CollectionContent: View {
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
                         let values = model.values
-                        CollectionValueCard(stats: values.stats, progress: values.progress, update: { values.updateAll() },
-                                            stop: { values.stop() }) { item in
+                        CollectionValueCard(stats: values.stats, progress: values.progress, problem: values.problem,
+                                            update: { values.updateAll() }, stop: { values.stop() }) { item in
                             CopyArt(mark: model.collection.mark(item: item), url: model.coverURL(for: item), width: 34,
                                     revision: model.coverRevision, title: item.album)
                         }

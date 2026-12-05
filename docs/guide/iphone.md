@@ -138,7 +138,7 @@ The gear at the top of Listen Now (and of the Collection and Shop tabs):
 
 - **Appearance**: **System** (follows your iPhone's light or dark setting), **Light** or **Dark**.
 - **Match the DAC's sample rate** (on by default) and the current output.
-- **Shop**: the Discogs account your Mac handed over, and **Sign In to eBay…** for recent sold prices in the price
+- **Shop**: the Discogs account your Mac handed over (the Shop's search and prices need it), and **Sign In to eBay…** for recent sold prices in the price
   guide (see [Shop](shop.md#ebay-sold-prices)).
 - **Radio DJ**: the DJ's name, yours, and this phone's spending (set up on the Mac; see [Radio DJ](radio-dj.md)).
 - **Last.fm**: connected from the Mac at the first sync, or enter an API key and shared secret and tap **Connect…**. The

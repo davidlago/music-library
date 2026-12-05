@@ -73,6 +73,11 @@ public struct CollectionValueSection: View {
                     Text("Priced \(value.at.formatted(.relative(presentation: .named)))")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
+                // Discogs refused the last check (no account, or a token it didn't accept): what's above is from before.
+                if let guide, guide.saysNothing, let note = guide.notes.first {
+                    Label(note, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let guide, guide.hasPrices {
                     DisclosureGroup(isExpanded: $showsGuide) {
                         PriceGuideView(guide: guide, lead: .copy(grade: grade)).padding(.top, 6)
@@ -240,6 +245,8 @@ public struct WantedPriceHistory: View {
 public struct CollectionValueCard<Art: View>: View {
     let stats: CollectionValueStats
     let progress: (done: Int, total: Int)?
+    /// Why the last update stopped early, if it did.
+    let problem: String?
     let update: (() -> Void)?
     let stop: (() -> Void)?
     let art: (CollectionItem) -> Art
@@ -247,10 +254,11 @@ public struct CollectionValueCard<Art: View>: View {
     public enum List: String, CaseIterable { case top = "Most Valuable", gainers = "Biggest Gains" }
     @State private var list = List.top
 
-    public init(stats: CollectionValueStats, progress: (done: Int, total: Int)? = nil, update: (() -> Void)? = nil,
-                stop: (() -> Void)? = nil, @ViewBuilder art: @escaping (CollectionItem) -> Art) {
+    public init(stats: CollectionValueStats, progress: (done: Int, total: Int)? = nil, problem: String? = nil,
+                update: (() -> Void)? = nil, stop: (() -> Void)? = nil, @ViewBuilder art: @escaping (CollectionItem) -> Art) {
         self.stats = stats
         self.progress = progress
+        self.problem = problem
         self.update = update
         self.stop = stop
         self.art = art
@@ -272,6 +280,9 @@ public struct CollectionValueCard<Art: View>: View {
                     headline
                     media
                     rows
+                }
+                if let problem, progress == nil {
+                    Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
                 footer
             }

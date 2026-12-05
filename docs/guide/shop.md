@@ -7,8 +7,10 @@ total in dollars, plus a [price guide](#price-guide) of what it's worth. The [Ra
 you, too. On the iPhone, the [Shop tab](#on-iphone) is made for record stores and fairs: look a record up by name or
 barcode, or show the AI a photo of it.
 
-No accounts are needed. Connecting Discogs (on the Mac) and signing in to eBay (optional, in **Settings ▸ Shop**) add
-more to the price guide.
+Discogs asks for an account (since December 2026 it answers nothing without one): connect yours once on the Mac, in
+**Settings ▸ Discogs** (see [Discogs account](#discogs-account)). Without it the Shop still searches MusicBrainz and
+compares the other stores, but has no Discogs search and no Discogs prices. Signing in to eBay (optional, in
+**Settings ▸ Shop**) adds sold prices to the price guide.
 
 ![The Shop: the 2002 US Blue Note edition of Come Away With Me on CD, with its Discogs price guide (this edition, the most common pressing and the latest reissue) and its track list](../screenshots/cd-shop.png)
 
@@ -19,8 +21,8 @@ or sleeve, and press **Find**. Switching between CD and Vinyl runs the same sear
 
 The search goes to [Discogs](https://www.discogs.com) first: its database lists far more CD and vinyl editions than
 MusicBrainz, especially records and new, local or rare releases. When Discogs finds nothing (or is busy), the Shop
-searches MusicBrainz instead; the line above the results says which one they came from. No Discogs account is needed,
-though with one connected (**Settings ▸ Discogs**) the results show covers.
+searches MusicBrainz instead; the line above the results says which one they came from. That's also what happens
+without a [Discogs account](#discogs-account) connected.
 
 - Results are grouped by album (a Discogs master, or a MusicBrainz release group). **Any CD Edition** (or **Any Vinyl
   Edition**) shops for every edition of the album in that format; open an album to see its editions (year, country,
@@ -62,12 +64,12 @@ each album's page:
 - **An estimate** to lead with: Discogs' suggested prices for a Very Good to Near Mint copy of the album's **most common
   pressing** (the edition most people have), plus what Discogs sellers in the US typically charge to ship one. On the
   Mac the shipping is the middle of what the US sellers among the Shop's Discogs listings ask; on the iPhone it says
-  "before shipping". Discogs gives suggested prices only with your Discogs account; without one, it's the cheapest copy
-  of that pressing on Discogs.
+  "before shipping". When Discogs suggests no price (it needs seller settings filled in on discogs.com), it's the
+  cheapest copy of that pressing on Discogs.
 - **Discogs**: for a few editions (the one you picked or scanned, the most collected one and the original, or the latest
-  reissue), how many are for sale and from what price, and how many people have and want it. With your Discogs account,
-  Discogs' **suggested prices by condition** (Mint down to Good; Discogs gives them only to accounts with seller settings
-  filled in) and the versions already in **your Discogs collection**. Also how many copies of any edition are for sale.
+  reissue), how many are for sale and from what price, and how many people have and want it; Discogs' **suggested
+  prices by condition** (Mint down to Good; Discogs gives them only to accounts with seller settings filled in); the
+  versions already in **your Discogs collection**; and how many copies of any edition are for sale.
 - **eBay**: what copies listed now ask (used and new, middle half and median; running auctions left out), and, signed in
   to eBay, what copies **sold for recently**. Listings of other albums, other formats and lots are left out; titles that
   carry the edition's catalog number are counted on their own.
@@ -98,7 +100,10 @@ iCloud) and are in your iCloud backup. The photo you showed the DJ stays on the 
 ### Discogs account
 
 Connect Discogs on the Mac in **Settings ▸ Discogs** (the same personal access token [Sync to
-Discogs](physical-collection.md#sync-to-discogs) uses). Your iPhone gets it with the next sync.
+Discogs](physical-collection.md#sync-to-discogs) uses: generate one in your Discogs settings, **Developers ▸ Generate
+new token**). Your iPhone gets it with the next sync. Discogs answers nothing without an account, so the Shop's Discogs
+search and prices, the Buy List's Discogs prices and what your copies are worth all need it; where it's missing, the
+app says to connect one instead of showing an error.
 
 ### eBay sold prices
 
@@ -112,8 +117,9 @@ to sign in again later, the price guide says so. **Sign Out** forgets eBay's coo
 The **Shop** tab:
 
 - **Look it up**: type an artist and album (or a barcode) and pick **Vinyl**, **CD** or **Any Format**, or tap **Scan
-  Barcode** and point the camera at the barcode on the back. Results come from Discogs; a barcode that names one album
-  opens it straight away.
+  Barcode** and point the camera at the barcode on the back. Results come from Discogs, with the
+  [Discogs account](#discogs-account) your Mac hands over when you sync; a barcode that names one album opens it
+  straight away.
 - **An album's page**: whether you have it already (the copies on your shelf, with their labels, and the album in your
   digital library; tap one to open it), the [price guide](#price-guide), and **Find a Copy**: each store's own search
   for it (Discogs, eBay, CDandLP, Alibris, Amazon, Walmart, Half Price Books, Barnes & Noble). Switch the format at the

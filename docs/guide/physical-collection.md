@@ -58,8 +58,14 @@ searches the same ways (barcode, words, catalog number), and you can also paste 
 barcode and the track count arrive once you pick an edition. The copy remembers its Discogs release, and its page and
 [Digitize Vinyl](digitizing-vinyl.md) take the track list from it, sides and all ("A1", "B2"). Adding a copy downloads
 its album info and track list right away (unless downloading info is off in **Settings ▸ General**); a page still
-without one has an **Update Album Info** button under **Tracks**, as well as the ↻ button in the toolbar. Discogs is used without
-an account, so it allows about 20 lookups a minute; if it's busy, try again a minute later.
+without one has an **Update Album Info** button under **Tracks**, as well as the ↻ button in the toolbar.
+
+Discogs needs your Discogs account for this: since December 2026 it answers nothing without one. Generate a personal
+access token in your Discogs settings (**Developers ▸ Generate new token**) and paste it in **Settings ▸ Discogs**, the
+same token [Sync to Discogs](#sync-to-discogs) and the [Shop](shop.md#discogs-account) use. Without it a Discogs search
+says so, with a button that opens Settings; once you've connected, it searches again by itself. The same goes for
+**Discogs' Runouts…** and the track lists of copies found on Discogs. If Discogs says it's busy, try again a minute
+later.
 
 - **Add & Next** (⌥⌘↩) keeps the sheet open for the next one. With a USB barcode scanner, cataloging a stack is one scan
   and Return per CD.
@@ -154,7 +160,8 @@ Without suggested prices, the range of what that pressing has sold for on Discog
 the copy counts as worth) and the date of the last sale, as the Statistics on its Discogs page show them; if it has
 never sold there, the cheapest copy of it for sale. The pressing is your copy's own Discogs release (yours, or the one
 [Sync to Discogs](#sync-to-discogs) matched, else found by its barcode, catalog number, country and year), else the
-album's most common pressing. Discogs gives suggested prices only with a Discogs token (Settings ▸ Discogs on the Mac).
+album's most common pressing. All of it needs a Discogs token (Settings ▸ Discogs on the Mac, handed to your iPhone when
+you sync): without one, or with one Discogs no longer accepts, the page says so and keeps the value it had.
 Below it: how that compares with what you paid, the cheapest copy for sale on Discogs, how many people have and want
 it, and Discogs' price guide for the album. It's checked again when you open the page and the price is more than a day
 old, when you change the copy's grade, or with **Refresh**.
