@@ -221,9 +221,11 @@ Condition** and **Sleeve Condition** on Discogs, for copies already there and co
 entered are sent, and nothing there is ever cleared. If you renamed or removed those fields on Discogs, grades stay here
 and the preview says so.
 
-**Make Changes** adds and removes what's ticked, one at a time (Discogs allows about a minute's worth of requests at
-once, so a big first sync takes a few minutes). It can be stopped; what's done is kept. Copies of the same edition are
-separate copies on Discogs too.
+**Make Changes** adds and removes what's ticked, one at a time. Discogs takes 60 requests a minute, and each copy can
+need up to three (adding it, then its two grades), so a big sync pauses now and then: the sheet says so and counts down
+to when it carries on. If Discogs turns a request away, it's sent again after the wait Discogs asks for, so a sync of
+any size goes through; it just takes longer. It can be stopped, even during a pause; what's done is kept. Copies of the
+same edition are separate copies on Discogs too.
 
 ## Coming from an earlier version
 

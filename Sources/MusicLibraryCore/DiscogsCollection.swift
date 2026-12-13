@@ -241,10 +241,13 @@ public enum DiscogsCollectionParser {
     }
 }
 
-/// The user's Discogs account and collection, with their personal access token. Requests are spaced to stay under
-/// Discogs' 60 a minute (`window` in any `period`).
+/// The user's Discogs account and collection, with their personal access token. Requests take turns through a
+/// `DiscogsRateLimiter` (the app's `shared` one, so every client keeps to one pace under Discogs' 60 a minute), and
+/// a 429 is waited out and the request sent again up to `retries` times before it throws `DiscogsError.busy`.
 public actor DiscogsCollectionClient {
     public typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+    /// A transport that also answers the response's headers (Discogs' rate limit ones are read).
+    public typealias Exchange = @Sendable (URLRequest) async throws -> (Data, Int, [String: String])
 
     /// Releases per page of the collection (Discogs' most).
     static let perPage = 100
@@ -252,24 +255,41 @@ public actor DiscogsCollectionClient {
     static let maxPages = 1000
 
     private let token: String?
-    private let transport: Transport
-    private let window: Int
-    private let period: TimeInterval
-    private var recent: [Date] = []
+    private let exchange: Exchange
+    private let limiter: DiscogsRateLimiter
+    private let retries: Int
+    private let waiting: (@Sendable (Date?) -> Void)?
 
     /// Pages of a master's versions read at most (300 releases).
     static let maxVersionPages = 3
 
     /// `token` must be one `DiscogsToken.cleaned` accepts. Without one Discogs refuses every request
     /// (`DiscogsError.accountNeeded`; before December 2026 the database could be read, at 25 requests a minute).
-    public init(token: String?, transport: Transport? = nil, window: Int = 50, period: TimeInterval = 60) {
+    ///
+    /// `limiter`: whose turns to take; without one, the app's `DiscogsRateLimiter.shared` over the network, or one of
+    /// its own (`window` in any `period`) over an injected `transport`/`exchange`. `retries`: how many times a request
+    /// Discogs answered with 429 is sent again (after the wait it asked for); 0 for the Shop, which shouldn't stall.
+    /// `waiting` is told when a wait for a turn starts (when it should end) and ends (nil).
+    public init(token: String?, transport: Transport? = nil, exchange: Exchange? = nil, window: Int = 50, period: TimeInterval = 60,
+                limiter: DiscogsRateLimiter? = nil, retries: Int = 0, waiting: (@Sendable (Date?) -> Void)? = nil) {
         self.token = token
-        self.transport = transport ?? { request in
-            let (data, response) = try await URLSession.shared.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        if let exchange {
+            self.exchange = exchange
+        } else if let transport {
+            self.exchange = { request in
+                let (data, code) = try await transport(request)
+                return (data, code, [:])
+            }
+        } else {
+            self.exchange = { request in
+                let (data, response) = try await URLSession.shared.data(for: request)
+                return (data, (response as? HTTPURLResponse)?.statusCode ?? 0, DiscogsRateLimiter.headers(of: response))
+            }
         }
-        self.window = window
-        self.period = period
+        let injected = transport != nil || exchange != nil
+        self.limiter = limiter ?? (injected ? DiscogsRateLimiter(window: window, period: period) : .shared)
+        self.retries = max(0, retries)
+        self.waiting = waiting
     }
 
     public func identity() async throws -> DiscogsIdentity {
@@ -377,34 +397,31 @@ public actor DiscogsCollectionClient {
         return "/users/\(username)"
     }
 
-    private func throttle() async {
-        while true {
-            let now = Date()
-            recent.removeAll { now.timeIntervalSince($0) >= period }
-            guard recent.count >= window, let oldest = recent.first else { break }
-            let wait = period - now.timeIntervalSince(oldest)
-            try? await Task.sleep(nanoseconds: UInt64(max(wait, 0.05) * 1_000_000_000))
-        }
-        recent.append(Date())
-    }
-
     func send(_ method: String, path: String, query: [String: String] = [:]) async throws -> Data {
         guard var c = URLComponents(string: DiscogsClient.baseURL + path) else { throw DiscogsError.badResponse }
         if !query.isEmpty { c.setDiscogsQuery(query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }) }
         guard let url = c.url else { throw DiscogsError.badResponse }
-        await throttle()
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue(AppInfo.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.discogs.v2.discogs+json", forHTTPHeaderField: "Accept")
         if let token { request.setValue(DiscogsToken.header(token), forHTTPHeaderField: "Authorization") }
         request.timeoutInterval = 30
-        let (data, code) = try await transport(request)
-        switch code {
-        case 200, 201, 204: return data
-        case 401, 403: throw token == nil ? DiscogsError.accountNeeded : DiscogsError.unauthorized
-        case 429: throw DiscogsError.busy
-        default: throw DiscogsError.http(code)
+        var refusals = 0
+        while true {
+            try await limiter.acquire(waiting: waiting)
+            let (data, code, headers) = try await exchange(request)
+            await limiter.record(remaining: DiscogsRateLimiter.remaining(in: headers))
+            switch code {
+            case 200, 201, 204: return data
+            case 401, 403: throw token == nil ? DiscogsError.accountNeeded : DiscogsError.unauthorized
+            case 429:
+                // Discogs did nothing with it, so sending it again (an add too) can't make a second copy.
+                await limiter.refused(retryAfter: DiscogsRateLimiter.retryAfter(in: headers))
+                guard refusals < retries else { throw DiscogsError.busy }
+                refusals += 1
+            default: throw DiscogsError.http(code)
+            }
         }
     }
 }

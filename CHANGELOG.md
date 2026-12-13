@@ -7,6 +7,15 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.42.2
+
+- **Big syncs to Discogs go through.** Syncing 20 or more changes to Discogs could stop for most of a minute and then
+  fail. Discogs takes 60 requests a minute, and each copy can need up to three (adding it, then its Media and Sleeve
+  Condition). The app now paces every request to Discogs together (the sync, the Shop and edition searches), follows
+  what Discogs says is left, and when Discogs turns a request away it waits as long as Discogs asks and sends it again
+  instead of failing the copy. While it waits, **Sync to Discogs** says so and counts down to when it carries on, and
+  **Stop** works during the wait.
+
 ## 1.42.1
 
 - **Searching Discogs works again.** Discogs now refuses everything asked without an account, so searching Discogs in
