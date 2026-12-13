@@ -132,7 +132,12 @@ Get the companion Mac app
 Your music comes from Music Library for Mac (free, macOS 14 or later): it catalogs your CDs and records, imports, rips and digitizes your music, then syncs both collections to your iPhone. Download it, and find the full documentation and the source code, at https://davidlago.github.io/music-library/
 ```
 
-**What's New in 1.43.0** (the live version is 1.36.2, so it's 1.42.1's text below with a Last.fm section first):
+**What's New in 1.43.1**: use 1.43.0's text below. 1.43.1 fixes a crash on opening the app after a Spin This had
+finished more than an hour before, a bug that came with Spin This in 1.41.0, which was never submitted, so the App Store
+version has nothing to fix.
+
+**What's New in 1.43.0** (never submitted: 1.43.1 uses its text; the live version is 1.36.2, so it's 1.42.1's text
+below with a Last.fm section first):
 
 ```
 Last.fm
@@ -385,7 +390,9 @@ Frame` default), captured with `screencapture -l <window id> -o -x` while in fro
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
 
-**What's New:** 1.40.0 is the Mac record's first version, so it has none. **What's New in 1.43.0** (it covers 1.42.2's
+**What's New:** 1.40.0 is the Mac record's first version, so it has none. **What's New in 1.43.1**: use 1.43.0's text
+below (1.43.1 fixes a crash on opening the app after a Spin This, which came with 1.41.0 and was never submitted).
+**What's New in 1.43.0** (it covers 1.42.2's
 Discogs sync fix, 1.42.1's Discogs fixes, 1.42.0's Import Files and 1.41.0's Spin This too; leave out what a version
 submitted since has already announced):
 

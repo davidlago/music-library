@@ -174,3 +174,69 @@ import Testing
         #expect(try JSONDecoder().decode(Spin.self, from: data) == spin)
     }
 }
+
+/// `SpinController` with a saved spin, against a fake Last.fm.
+@MainActor @Suite struct SpinControllerTests {
+    final class FakeScrobbler: SpinScrobbling {
+        var takesListens = true
+        var added: [Scrobble] = []
+        var nowPlaying: [Scrobble] = []
+        func add(_ scrobbles: [Scrobble]) -> Int { added += scrobbles; return scrobbles.count }
+        func sendNowPlaying(_ s: Scrobble) { nowPlaying.append(s) }
+    }
+
+    /// A1 200 s, A2 100 s.
+    private func record() -> SpinAlbum {
+        let item = CollectionItem(id: "lp", medium: .vinyl, album: "Blue", artist: "Joni Mitchell")
+        return SpinAlbum.make(item: item, rows: [
+            .missing(TracklistEntry(disc: 1, number: 1, title: "All I Want", duration: 200, position: "A1")),
+            .missing(TracklistEntry(disc: 1, number: 2, title: "My Old Man", duration: 100, position: "A2")),
+        ])!
+    }
+
+    private func saved(_ spin: Spin) throws -> URL {
+        let url = try TestSupport.tempDir().appendingPathComponent("MusicLibrary/spin.json")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(spin).write(to: url)
+        return url
+    }
+
+    @Test func aStaleSpinSavedAtLaunchIsClosedOnce() throws {
+        let start = Date().addingTimeInterval(-2 * Spin.staleAfter)
+        var spin = Spin(album: record(), now: start)
+        spin.pause(at: start.addingTimeInterval(150))   // three quarters of A1: it counts
+        let url = try saved(spin)
+        let fake = FakeScrobbler()
+        let controller = SpinController(scrobbler: fake, url: url)
+        #expect(controller.spin == nil)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        #expect(fake.added.map(\.track) == ["All I Want"])
+    }
+
+    /// 1.41–1.43.0 crashed here (at launch on the Mac, also on becoming active on the iPhone): refresh closed the stale
+    /// spin, close stopped it again, which keeps a finished spin's time, so it was still stale, and so on until the stack
+    /// ran out.
+    @Test func aFinishedSpinLeftOverAnHourIsForgotten() throws {
+        let start = Date().addingTimeInterval(-3 * 3600)
+        var spin = Spin(album: record(), now: start)
+        spin.stop(at: start.addingTimeInterval(50))   // too little of A1 to count
+        let url = try saved(spin)
+        let fake = FakeScrobbler()
+        let controller = SpinController(scrobbler: fake, url: url)
+        #expect(controller.spin == nil && fake.added.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func closingSendsWhatCountsOnce() throws {
+        let url = try TestSupport.tempDir().appendingPathComponent("spin.json")
+        let fake = FakeScrobbler()
+        let controller = SpinController(scrobbler: fake, url: url)
+        let start = Date().addingTimeInterval(-240)   // A1 done, 40 s into A2 (not enough to count)
+        controller.start(record(), now: start)
+        #expect(fake.nowPlaying.map(\.track) == ["All I Want"])
+        controller.close(now: start.addingTimeInterval(240))
+        #expect(fake.added.map(\.track) == ["All I Want"])
+        #expect(controller.spin == nil && !controller.isActive)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+}

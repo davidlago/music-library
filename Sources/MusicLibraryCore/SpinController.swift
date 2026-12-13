@@ -1,6 +1,16 @@
 import Foundation
 import Observation
 
+/// What Spin This needs of Last.fm: `Scrobbler` in the apps, a fake in tests.
+@MainActor
+public protocol SpinScrobbling: AnyObject {
+    var takesListens: Bool { get }
+    @discardableResult func add(_ scrobbles: [Scrobble]) -> Int
+    func sendNowPlaying(_ nowPlaying: Scrobble)
+}
+
+extension Scrobbler: SpinScrobbling {}
+
 /// Spin This, shared by the Mac and iPhone apps: the copy playing on your own turntable or CD player, followed by the
 /// clock (`Spin`), its tracks scrobbled to Last.fm as they count and announced as Now Playing; and copies you already
 /// listened to, scrobbled at once (`scrobble(_:tracks:endingAt:)`). The spin is saved (Application Support
@@ -12,12 +22,12 @@ public final class SpinController {
     /// Called before a spin starts or resumes, so the app pauses its own player and previews.
     @ObservationIgnored public var onWillSpin: (@MainActor () -> Void)?
 
-    @ObservationIgnored private let scrobbler: Scrobbler
+    @ObservationIgnored private let scrobbler: any SpinScrobbling
     @ObservationIgnored private let url: URL
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var announced: String?
 
-    public init(scrobbler: Scrobbler, url: URL = SpinController.defaultURL) {
+    public init(scrobbler: any SpinScrobbling, url: URL = SpinController.defaultURL) {
         self.scrobbler = scrobbler
         self.url = url
         spin = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Spin.self, from: $0) }?.validated()
@@ -74,9 +84,14 @@ public final class SpinController {
     /// Lifts the needle: what counts is sent and the spin shows as finished until it's closed.
     public func stop(now: Date = Date()) { change(now: now) { $0.stop(at: now) } }
 
-    /// Stops the spin (sending what counts) and forgets it.
+    /// Stops the spin (sending what counts) and forgets it. It never goes back through `refresh`, which closes a stale
+    /// spin: 1.41–1.43.0 did, and a finished spin over an hour old stays stale when stopped again, so the two called
+    /// each other until the stack ran out (a crash at launch).
     public func close(now: Date = Date()) {
-        if spin != nil { change(now: now) { $0.stop(at: now) } }
+        if var s = spin {
+            s.stop(at: now)
+            sendDue(&s, now: now)
+        }
         spin = nil
         announced = nil
         save()
@@ -89,11 +104,7 @@ public final class SpinController {
     public func refresh(now: Date = Date()) {
         guard var s = spin else { return }
         s.advance(to: now)
-        let due = s.due(at: now)
-        if !due.isEmpty, scrobbler.takesListens {
-            scrobbler.add(due.map { s.album.scrobble($0.index, startedAt: $0.startedAt) })
-            s.scrobbled.formUnion(due.map(\.key))
-        }
+        sendDue(&s, now: now)
         if case .playing = s.phase, let c = s.current(at: now), let start = c.startedAt {
             let key = SpinListen(index: c.index, startedAt: start, listened: 0).key
             if key != announced {
@@ -109,6 +120,15 @@ public final class SpinController {
             return
         }
         updateTicker()
+    }
+
+    /// Queues the listens that count now and marks them sent.
+    private func sendDue(_ s: inout Spin, now: Date) {
+        let due = s.due(at: now)
+        guard !due.isEmpty, scrobbler.takesListens else { return }
+        let album = s.album
+        scrobbler.add(due.map { album.scrobble($0.index, startedAt: $0.startedAt) })
+        s.scrobbled.formUnion(due.map(\.key))
     }
 
     private func change(now: Date, _ edit: (inout Spin) -> Void) {
