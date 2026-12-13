@@ -151,6 +151,7 @@ struct AppearanceSettings: View {
 
 struct LastFMSettings: View {
     @Environment(AppModel.self) private var model
+    @State private var confirmsLoveAll = false
 
     var body: some View {
         @Bindable var scrobbler = model.scrobbler
@@ -196,6 +197,26 @@ struct LastFMSettings: View {
                     }
                 }
             } header: { ListHeader("Scrobbling") }
+            Section {
+                Toggle(isOn: $scrobbler.lovesLikedSongs) {
+                    Text("Love liked songs on Last.fm")
+                    Text("Liking a song here loves it on Last.fm, and unliking it unloves it. Your iPhone sends the songs you like on it itself.")
+                }
+                LabeledContent("Waiting to send") {
+                    HStack {
+                        Text(scrobbler.pendingLoveCount == 0 ? "Nothing" : "\(scrobbler.pendingLoveCount) change\(scrobbler.pendingLoveCount == 1 ? "" : "s")")
+                            .foregroundStyle(.secondary)
+                        if scrobbler.isSendingLoves { ProgressView().controlSize(.small) }
+                    }
+                }
+                LabeledContent {
+                    Button("Love All Liked Songs…") { confirmsLoveAll = true }
+                        .disabled(!scrobbler.takesLoves || model.isSampleLibrary || model.likedDates.isEmpty)
+                } label: {
+                    Text("Songs liked before")
+                    Text("Loves every song in Liked Songs, a couple a second.")
+                }
+            } header: { ListHeader("Loved tracks") }
             if !scrobbler.recent.isEmpty {
                 Section {
                     ForEach(scrobbler.recent) { s in
@@ -212,6 +233,16 @@ struct LastFMSettings: View {
         }
         .formStyle(.grouped)
         .frame(height: 560)
+        .confirmationDialog(loveAllTitle, isPresented: $confirmsLoveAll) {
+            Button("Love All") { model.scrobbler.loveAll(model.likedTracks) }
+        } message: {
+            Text("Songs already loved on Last.fm stay loved. Nothing is unloved.")
+        }
+    }
+
+    private var loveAllTitle: String {
+        let n = model.likedDates.count
+        return "Love \(n) liked song\(n == 1 ? "" : "s") on Last.fm?"
     }
 
     @ViewBuilder

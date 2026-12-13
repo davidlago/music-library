@@ -1845,10 +1845,15 @@ final class AppModel {
         guard let db = database, !tracks.isEmpty else { return }
         let ids = tracks.map(\.id)
         let now = Date()
+        let changed = tracks.filter { isLiked($0) != liked }
         do {
             try db.setLiked(ids, liked, at: now)
             for id in ids {
                 if liked { if likedDates[id] == nil { likedDates[id] = now } } else { likedDates[id] = nil }
+            }
+            // Likes made here only: the iPhone loves its own, which arrive through applySyncEvents, not here.
+            if !isSampleLibrary, !changed.isEmpty {
+                scrobbler.setLoved(changed, liked, stillLiked: liked ? [] : likedTracks, at: now)
             }
         } catch {
             errorMessage = error.localizedDescription
