@@ -81,6 +81,19 @@ queue (**Waiting to send**) and go out when you're back online.
 **Scrobble records I digitize** (off at first) scrobbles each track you save in [Digitize Vinyl](digitizing-vinyl.md#save),
 at the time it was recorded, since you heard it then.
 
+### Loved tracks
+
+With **Love liked songs on Last.fm** on (it's on at first, once an account is connected), liking a song loves it on
+Last.fm, and unliking it unloves it, on the Mac and on the iPhone. Last.fm knows a song by its artist and title, so
+when you've liked two copies of a song (on an album and a compilation, say), unliking one keeps it loved until you
+unlike the other. Changes made offline wait in a queue like scrobbles; if you like and then unlike a song before it
+went out, only the unlike is sent. Each device sends its own: the iPhone loves what you like on it, and the Mac doesn't
+send those again when they come back with a sync or through iCloud. Nothing is sent from the sample library.
+
+Songs you liked before connecting Last.fm (or while the setting was off) aren't sent by themselves. To love them all,
+click **Love All Liked Songs…** in **Settings ▸ Last.fm** on the Mac. They go out one at a time, a couple a second.
+Nothing is unloved, and songs you loved on Last.fm but haven't liked here stay loved.
+
 ### Spin This: CDs and records you play yourself
 
 When you play a CD or record on your own turntable or CD player instead of its digital copy, **Spin This** on its item
@@ -105,7 +118,7 @@ Tracks of 30 seconds or less aren't scrobbled, as with the player. These listens
 to your plays in the app or to Insights.
 
 When you sync, an iPhone that isn't connected to Last.fm adopts the Mac's account. The iPhone scrobbles what it plays
-itself, and the Mac doesn't scrobble those plays again.
+and loves what you like on it itself, and the Mac doesn't send those plays or likes again.
 
 ## Song previews
 

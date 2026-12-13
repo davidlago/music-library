@@ -164,6 +164,11 @@ public actor LastFMClient {
         try await send(method, params, post: false)
     }
 
+    /// A signed POST whose answer carries nothing but success or an error (`track.love`).
+    func post(_ method: String, _ params: [String: String]) async throws {
+        _ = try await send(method, params, post: true)
+    }
+
     private func send(_ method: String, _ params: [String: String], post: Bool) async throws -> Data {
         guard isConfigured else { throw LastFMError.notConfigured }
         var p = params

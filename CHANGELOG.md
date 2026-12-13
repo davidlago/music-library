@@ -7,6 +7,16 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.43.0
+
+- **Liked songs are loved on Last.fm.** With Last.fm connected, liking a song on the Mac or the iPhone loves it on
+  Last.fm, and unliking it unloves it. It's on at first (turn it off with **Love liked songs on Last.fm** in
+  **Settings ▸ Last.fm**, on each device). Each device sends its own likes, so nothing goes twice when they sync; changes
+  made offline wait and go out later, and liking then unliking a song before it went out sends only the unlike. Songs
+  you liked before can all be loved at once with **Love All Liked Songs…** in the Mac's Last.fm settings. Nothing is
+  sent from the sample library. See
+  [Loved tracks](https://github.com/davidlago/music-library/blob/main/docs/guide/playback.md#loved-tracks).
+
 ## 1.42.2
 
 - **Big syncs to Discogs go through.** Syncing 20 or more changes to Discogs could stop for most of a minute and then

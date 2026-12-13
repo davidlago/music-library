@@ -439,8 +439,11 @@ final class PhoneModel {
     }
 
     func toggleLike(_ track: Track) {
-        activeOutbox.append(SyncEvent(track: track, at: Date(), kind: .like(!isLiked(track))))
+        let liked = !isLiked(track), now = Date()
+        activeOutbox.append(SyncEvent(track: track, at: now, kind: .like(liked)))
         likedDates = SyncOutbox.liked(base: library?.likedDates ?? [:], events: activeOutbox.events)
+        // The phone loves its own likes on Last.fm; the Mac doesn't send them again when it applies them.
+        if !isSample { scrobbler.setLoved([track], liked, stillLiked: liked ? [] : likedTracks, at: now) }
         cloud.changesPending()
         glance.setNeedsUpdate()
     }

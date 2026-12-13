@@ -142,7 +142,9 @@ The gear at the top of Listen Now (and of the Collection and Shop tabs):
   guide (see [Shop](shop.md#ebay-sold-prices)).
 - **Radio DJ**: the DJ's name, yours, and this phone's spending (set up on the Mac; see [Radio DJ](radio-dj.md)).
 - **Last.fm**: connected from the Mac at the first sync, or enter an API key and shared secret and tap **Connect…**. The
-  phone scrobbles what it plays itself; scrobbles made offline are sent when it's back online.
+  phone scrobbles what it plays itself; scrobbles made offline are sent when it's back online. **Love liked songs on
+  Last.fm** (on) loves the songs you like on the phone and unloves the ones you unlike (see
+  [Loved tracks](playback.md#loved-tracks)).
 - **iCloud**: **Use iCloud** (on), when the library was last updated from your Mac's iCloud backup, and **Check Now**
   (see [iCloud backup](icloud.md#on-the-iphone)).
 - **Music Library**: songs on the phone, what you own, **Reload Music Library**, and the sample library.

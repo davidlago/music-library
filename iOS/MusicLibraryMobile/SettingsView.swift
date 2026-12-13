@@ -161,6 +161,22 @@ struct LastFMSettings: View {
                 }
             } header: { ListHeader("Scrobbling") }
             .listRowBackground(AppColor.card)
+            Section {
+                Toggle("Love liked songs on Last.fm", isOn: $scrobbler.lovesLikedSongs)
+                if scrobbler.pendingLoveCount > 0 {
+                    LabeledContent("Waiting to send") {
+                        HStack {
+                            if scrobbler.isSendingLoves { ProgressView() }
+                            Text("\(scrobbler.pendingLoveCount) change\(scrobbler.pendingLoveCount == 1 ? "" : "s")")
+                        }
+                    }
+                }
+            } header: {
+                ListHeader("Loved tracks")
+            } footer: {
+                Text("Liking a song on this iPhone loves it on Last.fm, and unliking it unloves it. Songs you like on your Mac are sent by the Mac.")
+            }
+            .listRowBackground(AppColor.card)
             if !scrobbler.recent.isEmpty {
                 Section {
                     ForEach(scrobbler.recent) { s in

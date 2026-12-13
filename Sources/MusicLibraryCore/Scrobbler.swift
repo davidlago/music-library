@@ -14,6 +14,7 @@ public final class Scrobbler {
         static let enabled = "lastfmScrobble"
         static let nowPlaying = "lastfmNowPlaying"
         static let digitizedVinyl = "lastfmScrobbleDigitizedVinyl"
+        static let loveLiked = "lastfmLoveLikedSongs"
     }
 
     public enum Status: Equatable {
@@ -30,6 +31,9 @@ public final class Scrobbler {
     public var sendsNowPlaying: Bool { didSet { UserDefaults.standard.set(sendsNowPlaying, forKey: Keys.nowPlaying) } }
     /// Digitize Vinyl (Mac): scrobble each track when it's saved, at the time it was recorded (and heard). Off by default.
     public var scrobblesDigitizedVinyl: Bool { didSet { UserDefaults.standard.set(scrobblesDigitizedVinyl, forKey: Keys.digitizedVinyl) } }
+    /// Liking a song on this device loves it on Last.fm, and unliking it unloves it. On by default: connecting an account
+    /// is the opt-in, and only changes made from then on are sent (Love All Liked Songs sends earlier likes, on request).
+    public var lovesLikedSongs: Bool { didSet { UserDefaults.standard.set(lovesLikedSongs, forKey: Keys.loveLiked) } }
 
     public private(set) var session: LastFMSession?
     public private(set) var isAuthorizing = false
@@ -41,6 +45,9 @@ public final class Scrobbler {
     public private(set) var recent: [Scrobble] = []
     /// The track currently playing has been scrobbled.
     public private(set) var currentPlayScrobbled = false
+    /// Love and unlove changes waiting to be sent.
+    public private(set) var pendingLoveCount = 0
+    public private(set) var isSendingLoves = false
 
     @ObservationIgnored private let keychain = KeychainStore.app
     @ObservationIgnored private let queue: ScrobbleQueue
@@ -50,6 +57,10 @@ public final class Scrobbler {
     @ObservationIgnored private var authTask: Task<Void, Never>?
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var retryDelay: TimeInterval = 30
+    @ObservationIgnored private let loves: LoveQueue
+    @ObservationIgnored private var loveTask: Task<Void, Never>?
+    @ObservationIgnored private var loveRetryTask: Task<Void, Never>?
+    @ObservationIgnored private var loveRetryDelay: TimeInterval = 30
     @ObservationIgnored public private(set) var pendingAuthURL: URL?
     @ObservationIgnored private let openURL: @MainActor (URL) -> Void
 
@@ -69,7 +80,8 @@ public final class Scrobbler {
         return false
     }
 
-    public init(queueURL: URL = Scrobbler.defaultQueueURL, openURL: @escaping @MainActor (URL) -> Void) {
+    public init(queueURL: URL = Scrobbler.defaultQueueURL, loveQueueURL: URL = Scrobbler.defaultLoveQueueURL,
+                openURL: @escaping @MainActor (URL) -> Void) {
         self.openURL = openURL
         let d = UserDefaults.standard
         let keychain = KeychainStore.app
@@ -80,11 +92,14 @@ public final class Scrobbler {
         scrobblingEnabled = d.object(forKey: Keys.enabled) == nil ? true : d.bool(forKey: Keys.enabled)
         sendsNowPlaying = d.object(forKey: Keys.nowPlaying) == nil ? true : d.bool(forKey: Keys.nowPlaying)
         scrobblesDigitizedVinyl = d.bool(forKey: Keys.digitizedVinyl)
+        lovesLikedSongs = d.object(forKey: Keys.loveLiked) == nil ? true : d.bool(forKey: Keys.loveLiked)
         if let key = keychain.migratedString(for: Keys.sessionKey, from: d, key: Keys.sessionKey),
            let user = d.string(forKey: Keys.username) {
             session = LastFMSession(key: key, username: user)
         }
         queue = ScrobbleQueue(url: queueURL)
+        loves = LoveQueue(url: loveQueueURL)
+        pendingLoveCount = loves.count
         client = LastFMClient(apiKey: storedKey, secret: storedSecret)
         queue.dropExpired()
         pendingCount = queue.count
@@ -95,6 +110,10 @@ public final class Scrobbler {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         return base.appendingPathComponent("MusicLibrary/lastfm-queue.json")
+    }
+
+    public static var defaultLoveQueueURL: URL {
+        defaultQueueURL.deletingLastPathComponent().appendingPathComponent("lastfm-loves.json")
     }
 
     private func credentialsChanged() {
@@ -158,6 +177,7 @@ public final class Scrobbler {
         keychain.set(s.key, for: Keys.sessionKey)
         UserDefaults.standard.set(s.username, forKey: Keys.username)
         retryDelay = 30
+        loveRetryDelay = 30
         flush()
     }
 
@@ -235,8 +255,14 @@ public final class Scrobbler {
 
     // MARK: Sending
 
-    /// Sends queued scrobbles in batches; temporary failures are retried with backoff.
+    /// Sends queued scrobbles and love changes; temporary failures are retried with backoff.
     public func flush() {
+        flushScrobbles()
+        flushLoves()
+    }
+
+    /// Sends queued scrobbles in batches.
+    private func flushScrobbles() {
         guard !isSending, !sessionInvalid, hasCredentials, let key = session?.key else { return }
         queue.dropExpired()
         let batch = Array(queue.pending.prefix(LastFMClient.maxBatch))
@@ -256,7 +282,7 @@ public final class Scrobbler {
                 self.retryDelay = 30
                 self.isSending = false
                 self.pendingCount = self.queue.count
-                if self.pendingCount > 0 { self.flush() }
+                if self.pendingCount > 0 { self.flushScrobbles() }
             } catch {
                 guard let self else { return }
                 self.isSending = false
@@ -282,7 +308,82 @@ public final class Scrobbler {
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            self?.flush()
+            self?.flushScrobbles()
+        }
+    }
+
+    // MARK: Loved tracks
+
+    /// Whether liking and unliking songs on this device is sent to Last.fm now: the setting is on and an account is
+    /// connected (changes wait while it needs reconnecting, like plays).
+    public var takesLoves: Bool { lovesLikedSongs && session != nil }
+
+    /// Loves (or unloves) `tracks` on Last.fm, after the user liked (or unliked) them on this device. Never call it for
+    /// likes that came from another device (the iPhone sends its own) or from the sample library. `stillLiked` is every
+    /// liked song after the change, so unliking one copy of a song keeps it loved while another copy is still liked.
+    /// Returns how many changes were queued.
+    @discardableResult
+    public func setLoved(_ tracks: [Track], _ loved: Bool, stillLiked: [Track] = [], at date: Date = Date()) -> Int {
+        guard takesLoves else { return 0 }
+        return queueLoves(LoveChange.changes(for: tracks, loved: loved, at: date, stillLiked: stillLiked))
+    }
+
+    /// Love All Liked Songs: loves every liked song on Last.fm, for likes made before the account or the setting was
+    /// on. Only when the user asks; sent one at a time, `LoveSender.spacing` apart.
+    @discardableResult
+    public func loveAll(_ liked: [Track], at date: Date = Date()) -> Int {
+        guard takesLoves else { return 0 }
+        return queueLoves(LoveChange.changes(for: liked, loved: true, at: date))
+    }
+
+    private func queueLoves(_ changes: [LoveChange]) -> Int {
+        guard !changes.isEmpty else { return 0 }
+        loves.set(changes)
+        pendingLoveCount = loves.count
+        flushLoves()
+        return changes.count
+    }
+
+    /// Sends queued love changes one at a time; a change made while sending goes out after the rest.
+    private func flushLoves() {
+        guard loveTask == nil, !sessionInvalid, hasCredentials, let key = session?.key else { return }
+        pendingLoveCount = loves.count
+        guard pendingLoveCount > 0 else { return }
+        isSendingLoves = true
+        loveRetryTask?.cancel()
+        let client = client, loves = loves
+        loveTask = Task { [weak self] in
+            let outcome = await LoveSender.run(loves, client: client, sessionKey: key, onSent: { _ in
+                await MainActor.run { self?.pendingLoveCount = loves.count }
+            })
+            guard let self else { return }
+            self.loveTask = nil
+            self.isSendingLoves = false
+            self.pendingLoveCount = loves.count
+            switch outcome {
+            case .done(_, let refused):
+                self.loveRetryDelay = 30
+                if let refused { self.lastError = "Last.fm refused to love a song: \(refused.localizedDescription)" }
+                // Changes queued after the sender's last look.
+                if self.pendingLoveCount > 0 { self.flushLoves() }
+            case .retryLater(let e, _):
+                self.lastError = "Couldn't reach Last.fm (\(e.localizedDescription)); will retry."
+                self.scheduleLoveRetry()
+            case .account(let e, _):
+                self.handleAccountError(e)
+            case .cancelled:
+                break
+            }
+        }
+    }
+
+    private func scheduleLoveRetry() {
+        let delay = loveRetryDelay
+        loveRetryDelay = min(loveRetryDelay * 2, 15 * 60)
+        loveRetryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.flushLoves()
         }
     }
 
