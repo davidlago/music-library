@@ -406,7 +406,8 @@ public enum DiscogsParser {
 }
 
 /// Discogs' database API. Requests are spaced (`window` of them in any `period`; well under the 60 a minute a token
-/// allows, since Sync to Discogs and the Shop use the same token at the same time), and a 429 says to try again later.
+/// allows, since Sync to Discogs and the Shop use the same token at the same time) and also take their turn from the
+/// app's `DiscogsRateLimiter.shared`, which they tell what Discogs says is left; a 429 says to try again later.
 /// `token` is asked before every request (the user can connect or disconnect while the app runs) and its answer goes
 /// through `DiscogsToken.cleaned`; a request Discogs refuses throws `accountNeeded` without one, `unauthorized` with.
 public actor DiscogsClient {
@@ -415,14 +416,17 @@ public actor DiscogsClient {
     private let window: Int
     private let period: TimeInterval
     private let token: @Sendable () -> String?
+    private let limiter: DiscogsRateLimiter
     private var recent: [Date] = []
 
+    /// `limiter`: without one, `DiscogsRateLimiter.shared` with the shared session, else one of its own.
     public init(session: URLSession = .shared, window: Int = 20, period: TimeInterval = 60,
-                token: @escaping @Sendable () -> String? = { nil }) {
+                token: @escaping @Sendable () -> String? = { nil }, limiter: DiscogsRateLimiter? = nil) {
         self.session = session
         self.window = window
         self.period = period
         self.token = token
+        self.limiter = limiter ?? (session === URLSession.shared ? .shared : DiscogsRateLimiter())
     }
 
     /// Editions matching what the user typed, at most 50: a pasted release link, a barcode lookup, else the words,
@@ -481,6 +485,7 @@ public actor DiscogsClient {
 
     private func get(_ url: URL) async throws -> Data {
         await throttle()
+        try await limiter.acquire()
         var request = URLRequest(url: url)
         request.setValue(AppInfo.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.discogs.v2.discogs+json", forHTTPHeaderField: "Accept")
@@ -489,10 +494,15 @@ public actor DiscogsClient {
         request.timeoutInterval = 20
         let (data, response) = try await session.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let headers = DiscogsRateLimiter.headers(of: response)
+        await limiter.record(remaining: DiscogsRateLimiter.remaining(in: headers))
         switch code {
         case 200: return data
         case 401, 403: throw token == nil ? DiscogsError.accountNeeded : DiscogsError.unauthorized
-        case 429: throw DiscogsError.busy
+        case 429:
+            // Searches are the user waiting at the sheet: say so now, and hold everyone else's turns.
+            await limiter.refused(retryAfter: DiscogsRateLimiter.retryAfter(in: headers))
+            throw DiscogsError.busy
         default: throw DiscogsError.http(code)
         }
     }

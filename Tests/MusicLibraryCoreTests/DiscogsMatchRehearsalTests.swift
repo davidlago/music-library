@@ -28,7 +28,7 @@ struct DiscogsMatchRehearsalTests {
         let musicBrainz = MusicBrainzClient()
         let token = try #require(env["MUSICLIB_DISCOGS_TOKEN"].flatMap(DiscogsToken.cleaned),
                                  "Set MUSICLIB_DISCOGS_TOKEN to a Discogs personal access token: Discogs refuses requests without one")
-        let discogs = DiscogsCollectionClient(token: token, window: 20)
+        let discogs = DiscogsCollectionClient(token: token, limiter: DiscogsRateLimiter(window: 20))
         let lookup = DiscogsReleaseLookup(
             musicBrainz: { try await musicBrainz.editionFacts(releaseId: $0, releaseGroupId: $1) },
             barcode: { try await discogs.searchBarcode($0, medium: $1) },

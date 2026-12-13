@@ -58,6 +58,7 @@ struct DiscogsSyncSheet: View {
                     Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     Text("Each CD or record is looked up once; later syncs are quick.")
                         .font(.caption).foregroundStyle(.tertiary)
+                    RateLimitWait(until: store.waitingUntil)
                 }
             case .ready:
                 if let plan = store.plan { PlanList(plan: plan, store: store, open: open) }
@@ -65,6 +66,7 @@ struct DiscogsSyncSheet: View {
                 VStack(spacing: 10) {
                     ProgressView(value: Double(done), total: Double(max(total, 1))).frame(width: 320)
                     Text("\(done) of \(total) changes made").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    RateLimitWait(until: store.waitingUntil)
                 }
             case .finished(let outcome):
                 finished(outcome, store: store)
@@ -130,6 +132,24 @@ struct DiscogsSyncSheet: View {
     private func open(_ id: String) {
         dismiss()
         model.showItem(id: id)
+    }
+}
+
+/// While the sync waits its turn under Discogs' rate limit: why nothing moves, and for about how long.
+private struct RateLimitWait: View {
+    let until: Date?
+
+    var body: some View {
+        if let until {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let seconds = Int(until.timeIntervalSince(context.date).rounded(.up))
+                if seconds > 0 {
+                    Label("Discogs takes 60 requests a minute, so the sync is pausing. It carries on in \(seconds) s.",
+                          systemImage: "hourglass")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+        }
     }
 }
 

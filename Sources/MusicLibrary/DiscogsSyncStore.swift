@@ -43,6 +43,8 @@ final class DiscogsSyncStore {
     private(set) var qualities: [String: DiscogsMatchQuality] = [:]
     /// Items that couldn't be looked up this time (no network, MusicBrainz busy): tried again next sync.
     private(set) var lookupFailures = 0
+    /// While preparing or syncing: when the wait for Discogs' rate limit should end (nil: not waiting).
+    private(set) var waitingUntil: Date?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init() {
@@ -68,6 +70,17 @@ final class DiscogsSyncStore {
     }
 
     private var token: String? { DiscogsToken.stored }
+
+    /// A 429 is waited out and sent again this many times before the item is listed as failed.
+    private static let retries = 3
+
+    /// The client a sync uses: it takes turns with the Shop's (`DiscogsRateLimiter.shared`), sends a refused request
+    /// again, and says when it's waiting.
+    private func syncClient(token: String) -> DiscogsCollectionClient {
+        DiscogsCollectionClient(token: token, retries: Self.retries) { until in
+            Task { @MainActor [weak self] in self?.waitingUntil = until }
+        }
+    }
 
     // MARK: Account
 
@@ -127,10 +140,11 @@ final class DiscogsSyncStore {
         let musicBrainz = model.musicBrainz
         plan = nil
         lookupFailures = 0
+        waitingUntil = nil
         phase = .preparing("Reading your collection…", nil)
+        let client = syncClient(token: token)
         task = Task {
             do {
-                let client = DiscogsCollectionClient(token: token)
                 let rows = try db.discogsSyncRows()
                 var releases: [String: Int] = [:]
                 var qualities: [String: DiscogsMatchQuality] = [:]
@@ -208,10 +222,12 @@ final class DiscogsSyncStore {
         let removals = plan.removals.filter { chosenRemovals.contains($0.id) }
         let folder = folderID, grades = sendsGrades
         phase = .syncing(done: 0, of: additions.count + removals.count + (grades ? plan.gradeUpdates.count : 0))
+        waitingUntil = nil
+        let client = syncClient(token: token)
         task = Task {
             do {
                 let outcome = try await DiscogsSync.run(
-                    plan, additions: additions, removals: removals, grades: grades, client: DiscogsCollectionClient(token: token),
+                    plan, additions: additions, removals: removals, grades: grades, client: client,
                     username: username, folderID: folder, database: db
                 ) { done, total in
                     Task { @MainActor [weak self] in
@@ -230,6 +246,7 @@ final class DiscogsSyncStore {
     func cancel() {
         task?.cancel()
         task = nil
+        waitingUntil = nil
     }
 
     /// The sheet closed: nothing is kept for next time.
