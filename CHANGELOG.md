@@ -7,6 +7,13 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+## 1.43.1
+
+- **The app opens again after a spin.** If you'd stopped a **Spin This** (or let it finish) and left it for more than an
+  hour, Music Library crashed every time it opened from then on, on the Mac at launch and on the iPhone when it came
+  back to the front. A spin left that long is now simply put away, and anything it played that counts is still
+  scrobbled. This came with Spin This in 1.41.0.
+
 ## 1.43.0
 
 - **Liked songs are loved on Last.fm.** With Last.fm connected, liking a song on the Mac or the iPhone loves it on
