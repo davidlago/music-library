@@ -373,7 +373,7 @@ The Buy List (Collection tab and the Shop tab) keeps albums the user wants to bu
 
 ## The Mac app (Mac App Store)
 
-The Mac app has its own App Store Connect record, **Dave's Music Library for Mac** (app ID 6836856394, SKU
+The Mac app has its own App Store Connect record, **Dave's Music Library Desktop** (app ID 6836856394, SKU
 `music-library-macos`, bundle ID `io.github.davidlago.MusicLibrary`; the iPhone app's bundle ID differs, so it can't be a
 second platform of the iPhone record). The store build is sandboxed; the Developer ID download from GitHub isn't
 (docs/distribution.md ▸ The Mac App Store). App Information, App Privacy, the age rating and pricing are the iPhone
@@ -381,7 +381,10 @@ app's answers above, entered again for this record: the same third-party service
 Availability: every territory except China mainland, whose App Compliance forms (Security Assessment, AI Generated or
 Synthetic Content) block a new app's submission; turn it on once they're filled in. First submitted as 1.37.0 on
 2026-11-19; after ten days in the queue that submission was cancelled and the same version page went in as
-1.40.0 (build 202611292205) on 2026-11-30.
+1.40.0 (build 202611292205) on 2026-11-30. Apple rejected that under Guideline 5.2.5 (2026-12-22): the record was named "Dave's Music Library for
+Mac", and Apple's trademark terms can't be in the app name. Renamed to "Dave's Music Library Desktop" (the iPhone
+record already has "Dave's Music Library"), and the same page went back as 1.43.1 (build 202612132134) on
+2026-12-23. Keep Mac, macOS and other Apple product names out of this record's name and subtitle.
 
 **Screenshots** (`mac/`, 2880 × 1800, no alpha): the sample library in a sandboxed test build
 (`BUNDLE_ID=local.musiclibrary.sandboxtest SANDBOX=1 scripts/build-app.sh`), opened from a copy under another folder
@@ -390,8 +393,8 @@ Frame` default), captured with `screencapture -l <window id> -o -x` while in fro
 ffmpeg. In order: Listen Now, the Shelf, a record's page, Insights ▸ Listening, Insights ▸ Owned, Music DNA, an artist
 page.
 
-**What's New:** 1.40.0 is the Mac record's first version, so it has none. **What's New in 1.43.1**: use 1.43.0's text
-below (1.43.1 fixes a crash on opening the app after a Spin This, which came with 1.41.0 and was never submitted).
+**What's New:** none: the version in review, 1.43.1, is the Mac record's first. The texts below were written for
+versions that never went to review; a later version's text leaves out what 1.43.1 already brings (all of them).
 **What's New in 1.43.0** (it covers 1.42.2's
 Discogs sync fix, 1.42.1's Discogs fixes, 1.42.0's Import Files and 1.41.0's Spin This too; leave out what a version
 submitted since has already announced):

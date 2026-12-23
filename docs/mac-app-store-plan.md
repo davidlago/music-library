@@ -303,3 +303,10 @@ Discovery:
   entitlement, a link to `SyncAdvertiser`). New review submission 6aba48c5-2b8b-4edd-9ae5-a8787a53aac5 (POST
   reviewSubmissions + reviewSubmissionItems, then `submitted:true`; no Update Review step needed after a cancel):
   **Waiting for Review**.
+- 2026-12-22: **rejected**, Guideline 5.2.5 (Legal, Intellectual Property): "Terms for Mac in the app name in an
+  inappropriate manner". On the user's choice the record was renamed **Dave's Music Library Desktop** (the iPhone
+  record holds "Dave's Music Library"; subtitle unchanged) and the version page renamed to **1.43.1** with build
+  202612132134, through the API (`appInfoLocalizations` name; `appStoreVersions` versionString and build). The
+  rejected item went back to Ready for Review with `PATCH reviewSubmissionItems/<id> resolved:true` (the API's
+  equivalent of the website's Update Review), then `submitted:true` on submission 6aba48c5: **Waiting for Review**
+  2026-12-23. 1.43.1 is still the record's first version, so it has no What's New.

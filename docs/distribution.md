@@ -232,7 +232,7 @@ open those screens directly. The watch's come from the Apple Watch simulator pai
 
 ## The Mac app on the Mac App Store
 
-The Mac app is also on the Mac App Store as **Dave's Music Library for Mac** (its own App Store Connect record, app ID
+The Mac app is also on the Mac App Store as **Dave's Music Library Desktop** (its own App Store Connect record, app ID
 6836856394: its bundle ID, `io.github.davidlago.MusicLibrary`, isn't the iPhone app's, so it can't be a second platform
 of the iPhone record). The listing and review notes are in [docs/app-store](app-store/README.md#the-mac-app-mac-app-store).
 The GitHub download carries on unchanged.
