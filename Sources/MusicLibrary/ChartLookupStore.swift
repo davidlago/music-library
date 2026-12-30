@@ -75,7 +75,9 @@ final class ChartLookupStore {
         // The songs as they are now: some may have been edited meanwhile.
         guard let item = model.item(id: id) else { throw CancellationError() }
         let now = model.chartRows(item)
-        return ChartUpdate(rows: now.rows, filed: now.filed, albumArtist: item.artist, found: found)
+        // A reissue's own year is later than the album's.
+        let year = [item.year, model.albumInfo.infos[item.albumKey]?.firstReleaseYear].compactMap { $0 }.min()
+        return ChartUpdate(rows: now.rows, filed: now.filed, albumArtist: item.artist, albumYear: year, found: found)
     }
 
     private func setProgress(_ id: String, _ done: Int, _ total: Int) {

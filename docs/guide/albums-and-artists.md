@@ -79,9 +79,9 @@ automatically** in Settings ▸ General to skip it.
 
 ## Covers
 
-**Change Cover…** (album page toolbar, hovering over the cover, or dropping an image on it) finds covers on the Cover
-Art Archive for the album's release and similar releases, or takes an image file, a picture dragged from a web page, or
-one you copied. The cover is converted to JPEG (at most 1600 px), saved as the album's `cover.jpg`, and optionally
+**Change Cover…** (album page toolbar, hovering over the cover, or dropping an image on it) finds covers on Discogs
+(once [it's connected](physical-collection.md#sync-to-discogs)) and the Cover Art Archive for the album's release and similar
+releases, or takes an image file, a picture dragged from a web page, or one you copied. The cover is converted to JPEG (at most 1600 px), saved as the album's `cover.jpg`, and optionally
 embedded in its files.
 
 A CD or record in your Physical Collection can have a cover of its own (its exact edition), set on its page; it can go

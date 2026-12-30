@@ -110,6 +110,19 @@ it goes on the next time you open the app. To look up again what wasn't found, o
 > The `.muc` format isn't documented, so only the version this was made for (Music Collector's file version 340) is known to
 > work. Another one is refused rather than imported wrongly.
 
+## Finding missing covers
+
+When some CDs or records have no cover, **Find Missing Covers** at the top of the Shelf (also in the **Physical Collection**
+menu) looks for them on Discogs, which lists far more records than MusicBrainz. It needs
+[your Discogs account](#sync-to-discogs) and works in the background: the Shelf shows how far it is, with **Pause**, and it
+goes on the next time you open the app. Several hundred albums can take an hour or more, since Discogs limits how much can be
+asked per minute.
+
+Album names repeat, so a cover is only taken when the release's songs match yours too. It may be another pressing with the
+same album. Only the cover is filled in: nothing else changes, and a cover that's already there is never replaced.
+
+To pick one yourself, set **Show ▸ No Cover** in the toolbar to see what's left, open the album and choose **Change Cover…**.
+
 ## Ripping, digitizing and linking
 
 A CD or record doesn't need any music in your digital collection, but when there is some, the item links to it.
@@ -159,7 +172,7 @@ Click any CD or record to open its page.
   edition and cover, all edited in place. A new cover can go to the digital album too.
 - **What It's Worth**: see [below](#what-its-worth).
 - **Your Other Copies**, and the album's description, reviews and links.
-- The **…** menu has **Change Cover…**, **Link Digital Copy…**, the queue and export items, **Digitize This Record…**,
+- The **…** menu has **Change Cover…** (covers from [Discogs and the Cover Art Archive](albums-and-artists.md#covers), or your own image), **Link Digital Copy…**, the queue and export items, **Digitize This Record…**,
   **Shop for This CD** (or **Shop for This Record**) and **Remove from Physical Collection…**.
 
 An album page lists **Your Copies** (CDs, records and downloads), with what the album has cost you per play.
@@ -184,6 +197,7 @@ where its songs charted, in the singles tables of the artists' Wikipedia pages: 
   **Tracks** says how many, with a link to where they're from.
 - **Nothing of yours is replaced without asking.** When Wikipedia has another place for a song, or yours is dated before the
   song came out, you see both, and only the songs you tick change. **Keep Mine** leaves them all.
+- **Later live versions don't count.** A live single that came out years after the album isn't the recording on it.
 - **Check it** under each difference opens where the position can be verified: what Wikipedia cites (mostly
   **Official Charts** for the UK and **Billboard** for the US), the song's own article, and the song's row in the Wikipedia
   table, with the name of the column to look in. Billboard's site may ask for a subscription.

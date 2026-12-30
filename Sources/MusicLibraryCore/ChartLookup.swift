@@ -11,6 +11,8 @@ public struct ChartSingle: Hashable, Sendable {
     /// Best places, 1...100; nil when it didn't chart or the table has no such column.
     public var us: Int?
     public var uk: Int?
+    /// Whether the row is for a live version: it says so by the titles, or the album it's from does.
+    public var isLive = false
     /// The article it's in.
     public var page: String
     /// Where in the article: its section's anchor, and a text directive that finds the single's row.
@@ -116,6 +118,12 @@ public enum ChartMatcher {
         s.replacingOccurrences(of: separator, with: "\u{1}", options: .caseInsensitive).components(separatedBy: "\u{1}")
     }
 
+    /// How a discography's title ends: "Neil Young discography and filmography" is one too.
+    private static var discography: Regex<(Substring, Substring?)> { #/(?i)( singles)? discography(?: and [a-z]+)?$/# }
+
+    /// Whether an article is a discography, not the artist's own.
+    static func isDiscography(_ title: String) -> Bool { title.firstMatch(of: discography) != nil }
+
     /// The search results that are the artist's: "Missing Persons (band)", "Brenda Lee discography", discographies first.
     static func pages(_ titles: [String], artist: String) -> [String] {
         func key(_ s: String) -> String {
@@ -127,9 +135,8 @@ public enum ChartMatcher {
         guard !wanted.isEmpty else { return [] }
         func rank(_ title: String) -> Int? {
             var base = title, isDiscography = false, isSingles = false
-            for suffix in [" singles discography", " discography"] where base.lowercased().hasSuffix(suffix) {
-                base = String(base.dropLast(suffix.count)); isDiscography = true; isSingles = suffix.contains("singles")
-                break
+            if let suffix = title.firstMatch(of: discography) {
+                base = String(title[..<suffix.range.lowerBound]); isDiscography = true; isSingles = suffix.1 != nil
             }
             if let bracket = base.range(of: " (", options: .backwards), base.hasSuffix(")") {
                 // "Santana (album)" isn't about the artist.
@@ -172,8 +179,9 @@ public struct ChartUpdate: Equatable, Sendable {
     /// The tables the added positions came from.
     public var pages: [URL] = []
 
-    /// `find` gives the singles a song may be, by its artist credit and title.
-    public init(rows: [AlbumTracklist.Row], filed: [CollectionSong], albumArtist: String, find: (_ artist: String, _ title: String) -> [ChartSingle]) {
+    /// `find` gives the singles a song may be, by its artist credit and title. `albumYear` is when the album first came
+    /// out: a live version from years later isn't the recording on it.
+    public init(rows: [AlbumTracklist.Row], filed: [CollectionSong], albumArtist: String, albumYear: Int? = nil, find: (_ artist: String, _ title: String) -> [ChartSingle]) {
         songs = filed
         let rows = rows.isEmpty ? filed.map { AlbumTracklist.Row.missing($0.entry) } : rows
         let byRow = CollectionSong.lineUp(filed, with: rows).byRow
@@ -186,7 +194,10 @@ public struct ChartUpdate: Equatable, Sendable {
                 if let index { used.insert(index) }
             }
             let song = index.map { filed[$0] } ?? blank
-            let singles = find(song.artist ?? blank.artist ?? albumArtist, blank.title)
+            let singles = find(song.artist ?? blank.artist ?? albumArtist, blank.title).filter { single in
+                guard single.isLive, let albumYear, let year = single.year else { return true }
+                return year <= albumYear + 1
+            }
             guard let page = singles.first?.sectionURL else { continue }
             matched += 1
             let change = Self.change(song.chart, singles)
@@ -361,7 +372,7 @@ enum WikipediaChartParser {
         // Older tables write their headings as plain cells.
         let headers = max(grid.prefix(4).prefix { !$0.isEmpty && $0.allSatisfy(\.isHeader) }.count, 1)
         guard headers < grid.count else { return [] }
-        var us: Int?, uk: Int?, title: Int?, year: Int?
+        var us: Int?, uk: Int?, title: Int?, year: Int?, album: Int?
         for c in 0..<(grid.prefix(headers).map(\.count).max() ?? 0) {
             let column = grid.prefix(headers).compactMap { c < $0.count ? $0[c] : nil }
             switch column.last.flatMap(chart) {
@@ -372,6 +383,7 @@ enum WikipediaChartParser {
             let words = Set(TextNormalizer.normalize(column.first?.lines.first ?? "").split(separator: " ").map(String.init))
             if title == nil, !words.isDisjoint(with: ["title", "titles", "single", "singles", "song", "songs", "side", "sides"]), !words.contains("album") { title = c }
             else if year == nil, !words.isDisjoint(with: ["year", "date", "release", "released"]) { year = c }
+            else if album == nil, !words.isDisjoint(with: ["album", "albums"]) { album = c }
         }
         guard let title, us != nil || uk != nil else { return [] }
         /// The chart's own site before others.
@@ -387,6 +399,7 @@ enum WikipediaChartParser {
             let when = cell(year).flatMap { Self.year($0.lines.joined(separator: " ")) }
             let names = titles(row[title], quotedOnly: !isSingles)
             guard !names.isEmpty else { continue }
+            let isLive = isLive(row[title]) || cell(album).map(isLive) == true
             let places = [us, uk].map { c in cell(c)?.lines.map(place) ?? [] }
             for (i, name) in names.enumerated() {
                 func at(_ p: [Int?]) -> Int? {
@@ -397,6 +410,7 @@ enum WikipediaChartParser {
                 }
                 var single = ChartSingle(title: name, year: when, us: at(places[0]), uk: at(places[1]), page: page)
                 guard single.us != nil || single.uk != nil else { continue }
+                single.isLive = isLive
                 // A place's own footnote says more than its column's.
                 if single.us != nil { single.cited["US"] = cell(us).flatMap { source([$0], "Billboard") } ?? usSource }
                 if single.uk != nil { single.cited["UK"] = cell(uk).flatMap { source([$0], "Official Charts") } ?? ukSource }
@@ -446,6 +460,12 @@ enum WikipediaChartParser {
         return Array(quoted.prefix(4))
     }
 
+    /// "(live)" by a title, or an album called "Unplugged" or "Live at Massey Hall". A live B-side counts too: tables
+    /// don't say which, and it only matters for albums older than the single.
+    private static func isLive(_ cell: Cell) -> Bool {
+        cell.lines.joined(separator: " ").contains(#/(?i)\([^)]*\blive\b[^)]*\)|\bunplugged\b|^live\b|\blive (?:at|in|from)\b|\bin concert\b/#)
+    }
+
     private static func place(_ s: String) -> Int? {
         guard let m = s.wholeMatch(of: #/\D{0,2}(\d{1,3})\D{0,3}/#), let n = Int(m.1), (1...100).contains(n) else { return nil }
         return n
@@ -459,11 +479,14 @@ enum WikipediaChartParser {
 public actor ChartFinder {
     private let get: InfoFetcher.Get
     private let spacing: Duration
+    /// How long to wait before asking again when Wikipedia says it's busy.
+    private let busyWaits: [Duration]
     private var next = ContinuousClock.now
     private var known: [String: [ChartSingle]] = [:]
     private var pages: [String: [ChartSingle]] = [:]
 
-    public init(get: InfoFetcher.Get? = nil, spacing: Duration = .seconds(1)) {
+    public init(get: InfoFetcher.Get? = nil, spacing: Duration = .seconds(1), busyWaits: [Duration] = [.seconds(3), .seconds(8)]) {
+        self.busyWaits = busyWaits
         self.get = get ?? InfoFetcher.download
         self.spacing = spacing
     }
@@ -477,12 +500,12 @@ public actor ChartFinder {
         // The article MusicBrainz links is the right one of several by that name.
         if let title = article.flatMap(ArtistInfoParser.wikipediaTitle) {
             titles.removeAll { $0 == title }
-            titles.insert(title, at: titles.firstIndex { !$0.lowercased().hasSuffix("discography") } ?? titles.count)
+            titles.insert(title, at: titles.firstIndex { !ChartMatcher.isDiscography($0) } ?? titles.count)
         }
         var found: [ChartSingle] = []
         for title in titles.prefix(3) {
             found = try await singles(page: title)
-            if found.count >= 3 || (!found.isEmpty && !title.lowercased().hasSuffix("discography")) { break }
+            if found.count >= 3 || (!found.isEmpty && !ChartMatcher.isDiscography(title)) { break }
         }
         known[key] = found
         return found
@@ -511,8 +534,22 @@ public actor ChartFinder {
         c.queryItems = (items + [("format", "json"), ("formatversion", "2")]).map { URLQueryItem(name: $0.0, value: $0.1) }
         // "+" stays a plus sign, not a space ("Mike + The Mechanics").
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        return try await get(c.url!)
+        // Trouble comes as an answer like any other ("Search is currently too busy"), not to be taken for nothing found.
+        for wait in busyWaits.map(Optional.some) + [nil] {
+            guard let data = try await get(c.url!) else { return nil }
+            guard let error = (try? JSONDecoder().decode(JSONValue.self, from: data))?["error"]?["code"]?.string else { return data }
+            if ["missingtitle", "invalidtitle", "pagecannotexist"].contains(error) { return nil }
+            guard let wait else { throw ChartLookupError.busy }
+            try await Task.sleep(for: wait)
+        }
+        return nil
     }
+}
+
+public enum ChartLookupError: LocalizedError, Equatable {
+    case busy
+
+    public var errorDescription: String? { "Wikipedia is too busy right now. Try again in a few minutes." }
 }
 
 /// Looks up an album's songs.
@@ -551,8 +588,8 @@ public enum ChartLookup {
 }
 
 extension ChartUpdate {
-    public init(rows: [AlbumTracklist.Row], filed: [CollectionSong], albumArtist: String, found: ChartLookup.Found) {
-        self.init(rows: rows, filed: filed, albumArtist: albumArtist) { artist, title in
+    public init(rows: [AlbumTracklist.Row], filed: [CollectionSong], albumArtist: String, albumYear: Int? = nil, found: ChartLookup.Found) {
+        self.init(rows: rows, filed: filed, albumArtist: albumArtist, albumYear: albumYear) { artist, title in
             ChartMatcher.singles(for: title, in: found[ChartLookup.key(artist)] ?? [])
         }
     }

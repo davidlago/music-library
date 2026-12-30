@@ -173,8 +173,9 @@ public struct CollectionImportMatcher: Sendable {
             self.search = search; self.disc = disc; self.cover = cover
         }
 
-        /// The app's own clients. `discogs` only when an account is connected: it answers nothing without one.
-        public init(musicBrainz: MusicBrainzClient, coverArt: CoverArtClient, discogs: DiscogsClient?) {
+        /// The app's own clients. `isConnected` is asked before each Discogs search, which answers nothing without an
+        /// account: one connected while the lookups run is used from then on.
+        public init(musicBrainz: MusicBrainzClient, coverArt: CoverArtClient, discogs: DiscogsClient?, isConnected: @escaping @Sendable () -> Bool = { true }) {
             search = { try await musicBrainz.searchEditions(lucene: $0, limit: $1, offset: $2) }
             disc = { try await musicBrainz.lookupDisc($0) }
             cover = { release, group in
@@ -184,7 +185,10 @@ public struct CollectionImportMatcher: Sendable {
                 return nil
             }
             if let discogs {
-                discogsSearch = { try await discogs.searchEditions($0) }
+                discogsSearch = {
+                    guard isConnected() else { throw DiscogsError.accountNeeded }
+                    return try await discogs.searchEditions($0)
+                }
                 discogsRelease = { try await discogs.release(id: $0) }
                 discogsImage = { try await discogs.image($0) }
             }

@@ -127,6 +127,9 @@ import Testing
         #expect(ChartMatcher.pages(found, artist: "SANTANA") == ["Santana singles discography", "Santana discography", "Santana (band)"])
         #expect(ChartMatcher.pages(["Bill Haley & His Comets discography"], artist: "BILL HALEY AND HIS COMETS").count == 1)
         #expect(ChartMatcher.pages(["The Archies discography"], artist: "Archies").count == 1)
+        // Some discographies share their page with films.
+        #expect(ChartMatcher.pages(["Neil Young", "Neil Young discography and filmography", "Harvest (Neil Young album)", "Crosby, Stills, Nash & Young discography"],
+                                   artist: "Neil Young") == ["Neil Young discography and filmography", "Neil Young"])
     }
 
     // MARK: What changes
@@ -202,6 +205,26 @@ import Testing
         #expect(again.added == 0 && again.conflicts.isEmpty && again.songs == replaced)
     }
 
+    /// "The Needle and the Damage Done" on "Harvest" (1972) isn't the live single from "Unplugged" (1993).
+    @Test func laterLiveVersionsAreNotTheAlbums() throws {
+        let html = table("<th>Year</th><th>Title</th><th>US</th><th>UK</th><th>Album</th>",
+                         "<tr><td>1972</td><td>\"Heart of Gold\"/\"Sugar Mountain\"</td><td>1</td><td>10</td><td>Harvest</td></tr>"
+                             + "<tr><td>1993</td><td>\"The Needle and the Damage Done\"/\"You and Me\" (live)</td><td>—</td><td>75</td><td>Unplugged</td></tr>"
+                             + "<tr><td>1993</td><td>\"Harvest Moon\"</td><td>—</td><td>36</td><td>Harvest Moon</td></tr>")
+        let singles = try WikipediaChartParser.singles(html: html, page: "P")
+        #expect(singles.map(\.isLive) == [false, true, false])
+        func charts(_ year: Int?, _ titles: [String]) -> [String?] {
+            let rows = titles.enumerated().map { AlbumTracklist.Row.missing(TracklistEntry(disc: 1, number: $0.offset + 1, title: $0.element, artist: "", duration: nil)) }
+            let songs = ChartUpdate(rows: rows, filed: [], albumArtist: "Neil Young", albumYear: year, found: [ChartLookup.key("Neil Young"): singles]).songs
+            return titles.map { t in songs.first { $0.title == t }?.chart }
+        }
+        let harvest = ["Heart of Gold", "The Needle and the Damage Done"]
+        #expect(charts(1972, harvest) == ["1 US - 10 UK 1972", nil])
+        #expect(charts(1993, harvest)[1] == "75 UK 1993" && charts(nil, harvest)[1] == "75 UK 1993")
+        // A studio song that came out as a single later still counts.
+        #expect(charts(1972, ["Harvest Moon"]) == ["36 UK 1993"])
+    }
+
     @Test func nothingFoundChangesNothing() {
         let update = ChartUpdate(rows: rows, filed: filed, albumArtist: "Barry Manilow", found: [:])
         #expect(update.songs == filed && update.added == 0 && update.matched == 0 && update.conflicts.isEmpty)
@@ -253,6 +276,38 @@ import Testing
         let found = try await finder.singles(artist: "Missing Persons", article: URL(string: "https://en.wikipedia.org/wiki/Missing_Persons_(band)"))
         #expect(found.map(\.us) == [42])
         #expect(await wiki.asked == ["?Missing Persons discography", "Missing Persons (band)"])
+    }
+
+    /// Wikipedia sends "too busy" as an ordinary answer: it isn't "nothing found".
+    @Test func aBusyWikipediaIsAskedAgain() async throws {
+        actor Busy {
+            var left: Int, asked = 0
+            let wiki: Wiki
+            init(_ times: Int, _ wiki: Wiki) { left = times; self.wiki = wiki }
+            func get(_ url: URL) async throws -> Data? {
+                asked += 1
+                guard left > 0 else { return try await wiki.get(url) }
+                left -= 1
+                return Data(#"{"error":{"code":"cirrussearch-too-busy-error","info":"Search is currently too busy. Please try again later."}}"#.utf8)
+            }
+        }
+        let wiki = Wiki(["ABBA discography": table("<th>Year</th><th>Title</th><th>US</th>", "<tr><td>1976</td><td>\"Dancing Queen\"</td><td>1</td></tr>")])
+        let twice = Busy(2, wiki)
+        let finder = ChartFinder(get: { try await twice.get($0) }, spacing: .zero, busyWaits: [.zero, .zero])
+        #expect(try await finder.singles(artist: "ABBA").map(\.us) == [1])
+        // Still busy: it says so, and the next look asks again.
+        let longer = Busy(3, wiki)
+        let other = ChartFinder(get: { try await longer.get($0) }, spacing: .zero, busyWaits: [.zero, .zero])
+        await #expect(throws: ChartLookupError.busy) { try await other.singles(artist: "ABBA") }
+        #expect(try await other.singles(artist: "ABBA").map(\.us) == [1])
+    }
+
+    /// A page that isn't there is just nothing found.
+    @Test func aMissingPageIsNothingFound() async throws {
+        let finder = ChartFinder(get: { url in
+            Data((url.absoluteString.contains("list=search") ? #"{"query":{"search":[{"title":"ABBA discography"}]}}"# : #"{"error":{"code":"missingtitle"}}"#).utf8)
+        }, spacing: .zero, busyWaits: [])
+        #expect(try await finder.singles(artist: "ABBA").isEmpty)
     }
 
     @Test func aFailureIsReported() async {

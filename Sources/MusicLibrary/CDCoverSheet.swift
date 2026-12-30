@@ -4,18 +4,21 @@ import MusicLibraryUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A release whose Cover Art Archive front the cover sheets suggest.
+/// A release whose front cover the cover sheets suggest: from the Cover Art Archive (MusicBrainz), or Discogs.
 struct CoverCandidate: Identifiable, Hashable {
-    var id: String { "\(releaseId)|\(releaseGroupId ?? "")" }
-    var releaseId: String
+    var id: String { discogsRelease.map { "discogs-\($0)" } ?? "\(releaseId)|\(releaseGroupId ?? "")" }
+    var releaseId = ""
     var releaseGroupId: String?
+    var discogsRelease: Int?
+    /// Discogs' small picture, when its search gave one.
+    var thumbnail: URL?
     var title: String
     var detail: String
 }
 
-/// The search half of a cover sheet: album and artist fields, and the Cover Art Archive fronts of the releases
-/// MusicBrainz finds for them (releases without one are left out). Picking one downloads its large version and hands it
-/// to `onPick` with a line saying where it's from.
+/// The search half of the cover sheets: album and artist fields, and the covers Discogs (once connected) and the Cover Art
+/// Archive have of the releases found for them, after those of the album's own releases (releases without a cover are left
+/// out). Picking one downloads its large version and hands it to `onPick` with a line saying where it's from.
 struct CoverSearchPane: View {
     @Environment(AppModel.self) private var model
     @Binding var album: String
@@ -23,17 +26,32 @@ struct CoverSearchPane: View {
     /// The release picked last; cleared by the sheet when the image comes from somewhere else.
     @Binding var chosen: String?
     @Binding var downloading: Bool
+    /// The releases the album or copy is already matched to: most likely the right cover.
+    var own: [CoverCandidate] = []
     let onPick: (Data, String) -> Void
 
-    @State private var candidates: [CoverCandidate] = []
+    @State private var archive: [CoverCandidate] = []
+    @State private var discogs: [CoverCandidate] = []
     @State private var thumbnails: [String: Data] = [:]
     @State private var noArt: Set<String> = []
     @State private var searching = false
     @State private var searchMessage: String?
+    @State private var discogsProblem: String?
+    @State private var isConnected = DiscogsToken.stored != nil
+    /// The search showing: an earlier one that answers late is dropped.
+    @State private var generation = 0
 
-    private var shown: [CoverCandidate] { candidates.filter { !noArt.contains($0.id) } }
+    private var candidates: [CoverCandidate] {
+        let known = Set(own.map(\.id))
+        return own + (discogs + archive).filter { !known.contains($0.id) }
+    }
 
     var body: some View {
+        let groups: [(title: String, list: [CoverCandidate])] = [
+            ("This album", own), ("Discogs", discogs), ("Cover Art Archive", archive),
+        ].map { name, list in
+            (name, list.filter { c in !noArt.contains(c.id) && (name == "This album" || !own.contains { $0.id == c.id }) })
+        }.filter { !$0.1.isEmpty }
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 TextField("Album", text: $album)
@@ -43,21 +61,38 @@ struct CoverSearchPane: View {
             }
             .textFieldStyle(.roundedBorder)
             .onSubmit { Task { await runSearch() } }
-            Text("Covers from the Cover Art Archive, for releases on MusicBrainz").font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if isConnected {
+                    Text(discogsProblem ?? "Covers from Discogs, and from the Cover Art Archive for releases on MusicBrainz").lineLimit(2)
+                } else {
+                    Text("Covers from the Cover Art Archive. Connect Discogs to search it too.")
+                    SettingsLink { Text("Open Settings…") }.buttonStyle(.link)
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 12, alignment: .top)], spacing: 12) {
-                    ForEach(shown) { c in candidateCell(c) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
+                    ForEach(groups, id: \.title) { group in
+                        Section {
+                            ForEach(group.list) { c in candidateCell(c) }
+                        } header: {
+                            Text(group.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 }
                 .padding(2)
             }
             .overlay {
-                if searching {
-                    ProgressView("Searching MusicBrainz…")
-                } else if shown.isEmpty, let searchMessage {
-                    Text(searchMessage).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
-                } else if shown.isEmpty, !candidates.isEmpty, candidates.allSatisfy({ noArt.contains($0.id) || thumbnails[$0.id] != nil }) {
-                    Text("None of these releases has a cover on the Cover Art Archive. Try fewer words, just the artist, or choose an image.")
-                        .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                if groups.isEmpty {
+                    if searching {
+                        ProgressView("Searching…")
+                    } else if let searchMessage {
+                        Text(searchMessage).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                    } else if !candidates.isEmpty {
+                        Text("None of these releases has a cover. Try fewer words, just the artist, or choose an image.")
+                            .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                    }
                 }
             }
         }
@@ -90,43 +125,89 @@ struct CoverSearchPane: View {
             searchMessage = "Type an album or an artist to find covers."
             return
         }
+        generation += 1
+        let mine = generation
         searching = true
-        searchMessage = nil
-        defer { searching = false }
-        do {
-            let found = try await model.musicBrainz.searchReleases(album: album, artist: artist)
-            candidates = found.map { r in
-                let parts = [r.date, r.country, r.format, r.label].filter { !$0.isEmpty }
-                return CoverCandidate(releaseId: r.id, releaseGroupId: nil, title: r.title,
-                                      detail: ([r.artist] + parts).filter { !$0.isEmpty }.joined(separator: " · "))
-            }
-            if candidates.isEmpty { searchMessage = "No releases found. Try fewer words, just the artist, or choose an image." }
-        } catch {
-            candidates = []
-            searchMessage = "Search failed: \(error.localizedDescription)"
+        (archive, discogs, searchMessage, discogsProblem) = ([], [], nil, nil)
+        isConnected = DiscogsToken.stored != nil
+        async let fromDiscogs: Void = searchDiscogs(mine)
+        let problem = await searchArchive(mine)
+        await fromDiscogs
+        guard generation == mine else { return }
+        searching = false
+        if candidates.isEmpty {
+            searchMessage = problem.map { "Search failed: \($0)" } ?? "No releases found. Try fewer words, just the artist, or choose an image."
         }
     }
 
+    /// Returns what went wrong, if anything did.
+    private func searchArchive(_ search: Int) async -> String? {
+        do {
+            let found = try await model.musicBrainz.searchReleases(album: album, artist: artist)
+            guard generation == search else { return nil }
+            archive = found.map { r in
+                CoverCandidate(releaseId: r.id, title: r.title, detail: Self.line([r.artist, r.date, r.country, r.format, r.label]))
+            }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func searchDiscogs(_ search: Int) async {
+        guard isConnected else { return }
+        do {
+            for text in DiscogsCoverFinder.searchTexts(album: album, artist: artist) {
+                // Any format: a record's cover is mostly the CD's too.
+                let found = try await model.discogs.searchEditions(CollectionReleaseQuery(text: text, medium: .download))
+                guard generation == search else { return }
+                discogs = found.compactMap { e in
+                    guard let id = e.discogsReleaseID, let thumbnail = e.thumbnail, DiscogsCoverFinder.isPicture(thumbnail) else { return nil }
+                    return CoverCandidate(discogsRelease: id, thumbnail: thumbnail, title: e.title,
+                                          detail: Self.line([e.artist, e.date, e.country, e.formatDetail, e.recordLabel]))
+                }
+                if !discogs.isEmpty { return }
+            }
+        } catch {
+            if generation == search { discogsProblem = error.localizedDescription }
+        }
+    }
+
+    private static func line(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
+
     private func loadThumbnail(_ c: CoverCandidate) async {
         guard thumbnails[c.id] == nil, !noArt.contains(c.id) else { return }
-        if let data = try? await model.coverArt.fetchFront(releaseId: c.releaseId, releaseGroupId: c.releaseGroupId, size: 250),
-           NSImage(data: data) != nil {
-            thumbnails[c.id] = data
+        var data: Data?
+        if let id = c.discogsRelease {
+            var url = c.thumbnail
+            if url == nil, let release = try? await model.discogs.release(id: id) { url = release.images.first }
+            if let url { data = (try? await model.discogs.image(url)) ?? nil }
         } else {
-            noArt.insert(c.id)
+            data = (try? await model.coverArt.fetchFront(releaseId: c.releaseId, releaseGroupId: c.releaseGroupId, size: 250)) ?? nil
         }
+        // Scrolled away before it arrived: asked for again when it's back.
+        if Task.isCancelled { return }
+        if let data, NSImage(data: data) != nil { thumbnails[c.id] = data } else { noArt.insert(c.id) }
     }
 
     /// Downloads the large version of a candidate's cover (falling back to smaller ones).
     private func pick(_ c: CoverCandidate) async {
         chosen = c.id
         downloading = true
-        defer { downloading = false }
-        for size in [1200, 500] {
-            if let data = try? await model.coverArt.fetchFront(releaseId: c.releaseId, releaseGroupId: c.releaseGroupId, size: size),
-               chosen == c.id, NSImage(data: data) != nil {
+        defer { if chosen == c.id || chosen == nil { downloading = false } }
+        if let id = c.discogsRelease {
+            if let url = (try? await model.discogs.release(id: id))?.images.first,
+               let data = (try? await model.discogs.image(url)) ?? nil, chosen == c.id, NSImage(data: data) != nil {
                 onPick(data, "\(c.title) · \(c.detail)")
                 return
+            }
+        } else {
+            for size in [1200, 500] {
+                if let data = try? await model.coverArt.fetchFront(releaseId: c.releaseId, releaseGroupId: c.releaseGroupId, size: size),
+                   chosen == c.id, NSImage(data: data) != nil {
+                    onPick(data, "\(c.title) · \(c.detail)")
+                    return
+                }
             }
         }
         if chosen == c.id, let thumb = thumbnails[c.id] { onPick(thumb, "\(c.title) (small version)") }

@@ -33,7 +33,7 @@ struct ChartLookupRehearsalTests {
             let file = cache?.appendingPathComponent(CollectionItem.fnv1a64Hex(url.absoluteString))
             if let file, let data = try? Data(contentsOf: file) { return data }
             let data = try await InfoFetcher.download(url)
-            if let file { try data?.write(to: file) }
+            if let file, let data, !data.starts(with: Data(#"{"error""#.utf8)) { try data.write(to: file) }
             return data
         }, spacing: .seconds(1))
         var charted = 0, found = 0, same = 0, additions = 0, conflicts = 0
@@ -42,9 +42,10 @@ struct ChartLookupRehearsalTests {
             let rows = AlbumTracklist.merge(library: [], tracklist: infos[item.albumKey]?.tracklist ?? [])
             let credits = ChartLookup.credits(rows: rows, filed: songs, albumArtist: item.artist)
             let singles = try await ChartLookup.find(credits, finder: finder, article: { articles[TextNormalizer.normalize($0)] })
+            let year = [item.year, infos[item.albumKey]?.firstReleaseYear].compactMap { $0 }.min()
             let blank = songs.map { s in var s = s; s.chart = nil; return s }
-            let fresh = ChartUpdate(rows: rows, filed: blank, albumArtist: item.artist, found: singles)
-            let update = ChartUpdate(rows: rows, filed: songs, albumArtist: item.artist, found: singles)
+            let fresh = ChartUpdate(rows: rows, filed: blank, albumArtist: item.artist, albumYear: year, found: singles)
+            let update = ChartUpdate(rows: rows, filed: songs, albumArtist: item.artist, albumYear: year, found: singles)
             let mine = songs.filter { !$0.positions.isEmpty }
             let looked = mine.filter { s in fresh.songs.contains { $0.title == s.title && $0.disc == s.disc && $0.number == s.number && $0.chart != nil } }
             charted += mine.count; found += looked.count; additions += update.added; conflicts += update.conflicts.count

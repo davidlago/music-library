@@ -14,6 +14,10 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
   and missing details are then looked up in the background, continuing after a restart. Importing the
   file again only adds what's new and fills in blanks. See
   [Importing from Music Collector](https://github.com/davidlago/music-library/blob/main/docs/guide/physical-collection.md#importing-from-music-collector).
+- **Covers from Discogs.** **Change Cover…** now shows Discogs' covers next to the Cover Art Archive's, and **Find Missing
+  Covers** on the Shelf looks for all the missing ones at once, taking a cover only when the release's songs match yours.
+  Both need your Discogs account. **Show ▸ No Cover** lists what's left (Mac). See
+  [Finding missing covers](https://github.com/davidlago/music-library/blob/main/docs/guide/physical-collection.md#finding-missing-covers).
 - **Chart positions, and more of your own details.** A CD or record's page shows where its songs charted ("#1 US · #10 UK
   (1965)") and a note for each. Enter them when you add a CD or record (**Add Chart Positions…**), or with **Chart
   Positions…** on its page. **Your Copy** also has your rating (1 to 10), your

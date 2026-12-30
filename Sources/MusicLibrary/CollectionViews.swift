@@ -9,7 +9,7 @@ enum CollectionLayout: String, CaseIterable {
 
 /// The Shelf's Show filter, on top of the scope and the query.
 enum CollectionShow: String, CaseIterable, Identifiable {
-    case any, digitized, notDigitized, unlabeled, needsDetails
+    case any, digitized, notDigitized, unlabeled, needsDetails, noCover
 
     var id: String { rawValue }
 
@@ -20,12 +20,13 @@ enum CollectionShow: String, CaseIterable, Identifiable {
         case .notDigitized: "Not Digitized"
         case .unlabeled: "Unlabeled"
         case .needsDetails: "Needs Details"
+        case .noCover: "No Cover"
         }
     }
 
     /// As the Collection pane's lists count them: needing details is no purchase day or price, or a physical copy
     /// without its label.
-    func includes(_ item: CollectionItem, state: DigitalState) -> Bool {
+    func includes(_ item: CollectionItem, state: DigitalState, hasCover: Bool) -> Bool {
         switch self {
         case .any: true
         case .digitized: state.hasMusic
@@ -34,6 +35,7 @@ enum CollectionShow: String, CaseIterable, Identifiable {
         case .needsDetails:
             (item.isEditable && (item.purchasedOn == nil || item.price == nil))
                 || (item.medium.series != nil && item.stickerNumber == nil)
+        case .noCover: !hasCover
         }
     }
 }
@@ -125,7 +127,7 @@ struct CollectionView: View {
             list = list.filter { ids.contains($0.id) }
         }
         if show != .any {
-            list = list.filter { show.includes($0, state: model.collection.digitalState($0)) }
+            list = list.filter { show.includes($0, state: model.collection.digitalState($0), hasCover: $0.coverFile != nil || model.collection.coverPath($0) != nil) }
         }
         return sort.sorted(list)
     }
@@ -139,11 +141,12 @@ struct CollectionView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     counts
                     Spacer(minLength: 12)
+                    missingCoversLink
                     discogsLink
                     labelCheckLink
                 }
             }
-            if !isDownloads { ImportLookupStatus() }
+            if !isDownloads { ImportLookupStatus(); MissingCoverStatus() }
             HStack(spacing: 12) {
                 filterField
                 if !isDownloads { goTo }
@@ -170,6 +173,20 @@ struct CollectionView: View {
             }
         }
         .font(.callout)
+    }
+
+    /// "634 without a cover", looking for them on Discogs. Not while the import's own lookups are still finding covers.
+    @ViewBuilder
+    private var missingCoversLink: some View {
+        let count = model.missingCovers.missing(model).count
+        if count > 0, !model.isSampleLibrary, !model.missingCovers.isRunning, !model.collectionImport.isLookingUp {
+            Button { model.missingCovers.start() } label: {
+                Label("Find \(count.formatted()) Missing Cover\(count == 1 ? "" : "s")", systemImage: "photo.badge.magnifyingglass")
+            }
+            .buttonStyle(.link)
+            .font(.callout)
+            .help("Look for the covers of your CDs and records without one on Discogs")
+        }
     }
 
     /// Sync to Discogs, once an account is connected (the Physical Collection menu has it always).
@@ -396,7 +413,7 @@ struct CollectionView: View {
             } label: {
                 Label("Show", systemImage: show == .any ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
             }
-            .help("Show only some items: digitized, not digitized, unlabeled or missing details")
+            .help("Show only some items: digitized, not digitized, unlabeled, missing details or without a cover")
             Menu {
                 Button("Add CD…") { model.addToCollection(medium: .cd) }
                 Button("Add Vinyl…") { model.addToCollection(medium: .vinyl) }

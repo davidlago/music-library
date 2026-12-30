@@ -77,14 +77,6 @@ struct AlbumCoverSheet: View {
     let tracks: [Track]
     let request: CoverSheetRequest
 
-    struct Candidate: Identifiable, Hashable {
-        var id: String { "\(releaseId)|\(releaseGroupId ?? "")" }
-        var releaseId: String
-        var releaseGroupId: String?
-        var title: String
-        var detail: String
-    }
-
     @AppStorage("embedCoverInFiles") private var embed = true
     @State private var current: Data?
     @State private var image: Data?
@@ -92,21 +84,29 @@ struct AlbumCoverSheet: View {
     @State private var searchAlbum = ""
     @State private var searchArtist = ""
     /// The album's own release and release group, kept first whatever is searched.
-    @State private var tagged: [Candidate] = []
-    @State private var candidates: [Candidate] = []
-    @State private var thumbnails: [String: Data] = [:]
-    @State private var noArt: Set<String> = []
     @State private var chosen: String?
-    @State private var searching = false
     @State private var downloading = false
     @State private var message: String?
-    @State private var searchMessage: String?
     @State private var progress: (done: Int, total: Int)?
     @State private var applying = false
     @State private var dropTargeted = false
 
     private var embeddableCount: Int { AlbumCoverWriter.embeddable(tracks).count }
-    private var shown: [Candidate] { candidates.filter { !noArt.contains($0.id) } }
+    /// The album's own release and release group.
+    private var tagged: [CoverCandidate] {
+        func mostCommon(_ values: [String?]) -> String? {
+            let counts = values.compactMap { MBID.validated($0) }.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+            return counts.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key
+        }
+        var tagged: [CoverCandidate] = []
+        if let release = mostCommon(tracks.map(\.metadata.mbReleaseId)) {
+            tagged.append(CoverCandidate(releaseId: release, title: album.album, detail: "The release your files are tagged with"))
+        }
+        if let group = mostCommon(tracks.map { $0.metadata.extended.mbReleaseGroupId }) {
+            tagged.append(CoverCandidate(releaseGroupId: group, title: album.album, detail: "This album’s main cover on MusicBrainz"))
+        }
+        return tagged
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -114,13 +114,19 @@ struct AlbumCoverSheet: View {
             HStack(alignment: .top, spacing: 20) {
                 preview
                 Divider()
-                search
+                CoverSearchPane(album: $searchAlbum, artist: $searchArtist, chosen: $chosen, downloading: $downloading, own: tagged) { data, source in
+                    use(data, source: source)
+                }
             }
             Divider()
             footer
         }
         .padding(20)
         .frame(width: 780, height: 560)
+        .onAppear {
+            searchAlbum = album.album
+            searchArtist = album.artist
+        }
         .task { await start() }
     }
 
@@ -161,59 +167,6 @@ struct AlbumCoverSheet: View {
         return "\(rep.pixelsWide) × \(rep.pixelsHigh)"
     }
 
-    // MARK: Search
-
-    private var search: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                TextField("Album", text: $searchAlbum)
-                TextField("Artist", text: $searchArtist)
-                Button("Search") { Task { await runSearch() } }
-                    .disabled(searching || (searchAlbum.isEmpty && searchArtist.isEmpty))
-            }
-            .textFieldStyle(.roundedBorder)
-            .onSubmit { Task { await runSearch() } }
-            Text("Covers from the Cover Art Archive, for releases on MusicBrainz").font(.caption).foregroundStyle(.secondary)
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 12, alignment: .top)], spacing: 12) {
-                    ForEach(shown) { c in candidateCell(c) }
-                }
-                .padding(2)
-            }
-            .overlay {
-                if searching {
-                    ProgressView("Searching MusicBrainz…")
-                } else if shown.isEmpty, let searchMessage {
-                    Text(searchMessage).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
-                } else if shown.isEmpty, !candidates.isEmpty, candidates.allSatisfy({ noArt.contains($0.id) || thumbnails[$0.id] != nil }) {
-                    Text("None of these releases has a cover on the Cover Art Archive. Try another search, or choose an image.")
-                        .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func candidateCell(_ c: Candidate) -> some View {
-        Button { Task { await pick(c) } } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                DataImage(data: thumbnails[c.id], size: 128)
-                    .overlay {
-                        if thumbnails[c.id] == nil { ProgressView().controlSize(.small) }
-                        if chosen == c.id { RoundedRectangle(cornerRadius: 6).strokeBorder(AppColor.accent, lineWidth: 3) }
-                    }
-                Text(c.title).font(.caption.weight(.medium)).lineLimit(1)
-                Text(c.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
-            }
-            .frame(width: 128, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(thumbnails[c.id] == nil)
-        .task(id: c.id) { await loadThumbnail(c) }
-        .help("Use this cover")
-    }
-
     // MARK: Footer
 
     private var footer: some View {
@@ -238,75 +191,10 @@ struct AlbumCoverSheet: View {
     // MARK: Actions
 
     private func start() async {
-        searchAlbum = album.album
-        searchArtist = album.artist
         if let url = model.coverURL(forAlbum: album) {
             current = await Task.detached { try? Data(contentsOf: url) }.value
         }
         if let data = request.image { use(data, source: request.source ?? "Dropped image") }
-        // The album's own release (and release group) first: most likely the right cover.
-        var tagged: [Candidate] = []
-        func mostCommon(_ values: [String?]) -> String? {
-            let counts = values.compactMap { MBID.validated($0) }.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
-            return counts.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key
-        }
-        let release = mostCommon(tracks.map(\.metadata.mbReleaseId))
-        let group = mostCommon(tracks.map { $0.metadata.extended.mbReleaseGroupId })
-        if let release {
-            tagged.append(Candidate(releaseId: release, releaseGroupId: nil, title: album.album, detail: "The release your files are tagged with"))
-        }
-        if let group {
-            tagged.append(Candidate(releaseId: "", releaseGroupId: group, title: album.album, detail: "This album’s main cover on MusicBrainz"))
-        }
-        self.tagged = tagged
-        candidates = tagged
-        await runSearch()
-    }
-
-    private func runSearch() async {
-        guard !searchAlbum.isEmpty || !searchArtist.isEmpty else { return }
-        searching = true
-        searchMessage = nil
-        defer { searching = false }
-        let keep = tagged
-        do {
-            let found = try await model.musicBrainz.searchReleases(album: searchAlbum, artist: searchArtist)
-            let known = Set(keep.map(\.releaseId))
-            candidates = keep + found.filter { !known.contains($0.id) }.map { r in
-                let parts = [r.date, r.country, r.format, r.label].filter { !$0.isEmpty }
-                return Candidate(releaseId: r.id, releaseGroupId: nil, title: r.title,
-                                 detail: ([r.artist] + parts).filter { !$0.isEmpty }.joined(separator: " · "))
-            }
-            if candidates.isEmpty { searchMessage = "No releases found. Check the album and artist, or choose an image." }
-        } catch {
-            candidates = keep
-            searchMessage = "Search failed: \(error.localizedDescription)"
-        }
-    }
-
-    private func loadThumbnail(_ c: Candidate) async {
-        guard thumbnails[c.id] == nil, !noArt.contains(c.id) else { return }
-        if let data = try? await model.coverArt.fetchFront(releaseId: c.releaseId, releaseGroupId: c.releaseGroupId, size: 250),
-           NSImage(data: data) != nil {
-            thumbnails[c.id] = data
-        } else {
-            noArt.insert(c.id)
-        }
-    }
-
-    /// Downloads the large version of a candidate's cover (falling back to smaller ones).
-    private func pick(_ c: Candidate) async {
-        chosen = c.id
-        downloading = true
-        defer { downloading = false }
-        for size in [1200, 500] {
-            if let data = try? await model.coverArt.fetchFront(releaseId: c.releaseId, releaseGroupId: c.releaseGroupId, size: size),
-               chosen == c.id, NSImage(data: data) != nil {
-                use(data, source: "\(c.title) · \(c.detail)")
-                return
-            }
-        }
-        if chosen == c.id, let thumb = thumbnails[c.id] { use(thumb, source: "\(c.title) (small version)") }
     }
 
     private func use(_ data: Data, source: String) {

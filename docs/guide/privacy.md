@@ -24,6 +24,7 @@ your Claude and OpenRouter keys are kept in your keychain.
 | Your library's catalog website | Only once you open Local Library CDs | Searches, and your card number and PIN if you sign in (sent only to that site) |
 | Apple's iTunes Search | When you open an album or copy page (for Open in Apple Music, once per album while the app runs, unless MusicBrainz already links it), a library CD you don't own or an album in the Shop, or ask for a song preview or sample | The album, artist, barcode or song |
 | Discogs (your account) | Only with your token (Discogs answers nothing without one), when you search it for an edition you own, and for the track lists of copies found there | What you type (barcode, words or catalog number) and release IDs |
+| Discogs (your account) | Only with your token, when you open **Change Cover…** or choose **Find Missing Covers** | Artist and album names, barcodes and catalog numbers, and release IDs |
 | Discogs (your account) | Only with your token, when you sync to Discogs | The CDs and records you add or remove there, and barcodes to find their releases |
 | Discogs (with your token), eBay, CDandLP, Alibris, Frankfurter | Only when you shop for a CD or record | Its barcode, catalog number or names |
 | Discogs (with your token), eBay | When you refresh your Buy List's prices | The album's names, barcode, catalog number or Discogs IDs |

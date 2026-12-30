@@ -360,6 +360,7 @@ final class AppModel {
     @ObservationIgnored let discogsSync = DiscogsSyncStore()
     /// A collection imported from Music Collector, and looking its albums up.
     @ObservationIgnored let collectionImport = CollectionImportStore()
+    @ObservationIgnored let missingCovers = MissingCoverStore()
     /// The iCloud backup (hidden without an iCloud container).
     @ObservationIgnored let cloud = CloudBackupStore()
     /// Music offloaded from this Mac to the iCloud backup, and getting it back.
@@ -441,6 +442,7 @@ final class AppModel {
         }
         // The sample library is never synced to a phone, backed up or offloaded (exploreSampleLibrary).
         collectionImport.model = self
+        missingCovers.model = self
         iPhone.context = { [unowned self] in self.isSampleLibrary ? nil : self.syncContext }
         iPhone.onSynced = { [unowned self] in self.buyList.reload(); self.cdShop.reloadFinds() }
         cloud.context = { [unowned self] in self.isSampleLibrary ? nil : self.database.map { (self.libraryRoot, $0) } }
@@ -563,6 +565,7 @@ final class AppModel {
             albumInfo.onFetched = { [weak self] in self?.rebuildCollection() }
             catalog.open(database: database)
             reloadLibrary()
+            missingCovers.cancel()
             collectionImport.open(isSampleLibrary ? nil : database)
             vinyl?.libraryOpened()
             exportHandedOverSettings()
@@ -1477,6 +1480,7 @@ final class AppModel {
             // Skipped while the collection was empty, since what Collection on iPhone adds wasn't known.
             iPhone.dropMissing()
             cloud.dropMissing()
+            if !isSampleLibrary { missingCovers.resumeIfNeeded() }
         }
         // A disc looked up while the collection was loading (or changing) is matched to its items again.
         cd?.collectionChanged()

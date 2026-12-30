@@ -85,6 +85,8 @@ struct MusicLibraryApp: App {
                     Button("Find by Label…") { model.findByLabel() }
                         .keyboardShortcut("l", modifiers: .command)
                     Divider()
+                    Button("Find Missing Covers") { model.missingCovers.start() }
+                        .disabled(model.missingCovers.isRunning || model.isSampleLibrary || model.missingCovers.missing(model).isEmpty)
                     Button("Sync to Discogs…") { model.syncToDiscogs() }
                 }
                 .disabled(model.collectionSheet != nil || model.smartPlaylistDraft != nil)

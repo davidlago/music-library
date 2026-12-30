@@ -155,7 +155,7 @@ final class CollectionImportStore {
         model.albumInfo.cancel()
         model.artistInfo.cancel()
         let matcher = CollectionImportMatcher(sources: .init(musicBrainz: model.musicBrainz, coverArt: model.coverArt,
-                                                             discogs: DiscogsToken.stored == nil ? nil : model.discogs))
+                                                             discogs: model.discogs, isConnected: { DiscogsToken.stored != nil }))
         worker = Task { [weak self] in
             do {
                 let (lookups, items) = try await Task.detached {
