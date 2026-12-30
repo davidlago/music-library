@@ -146,7 +146,12 @@ Click any CD or record to open its page.
 - **Digital Copy** says whether it's digitized (and from which copy), partly ripped, not ripped yet, or no longer in
   your digital collection, and offers what fits: **Rip Now** when the CD is in a drive, **Digitize…** or **Digitize the
   Rest…** for a record, **Import Files…** or **Import a Transfer…**, **Link…**, **Rip Again**.
-- **Tracks**: the release's track list, a record's with its sides; songs not in your digital collection are dimmed.
+- **Play Samples** (Mac), when nothing of it is digitized: a 30-second sample of each song from Apple Music, one after
+  another in the player, with no subscription. **Queue** plays them next or after what's in the queue. See
+  [samples](playback.md#samples-from-apple-music).
+- **Tracks**: the release's track list, a record's with its sides; songs not in your digital collection are dimmed, and on
+  the Mac each has a play button for its sample.
+  On a compilation, who sings each song is under its title; click a name for their Music DNA (on the Mac).
   Under a song is where it charted, when that's filed ("#1 US · #10 UK (1965)"), and its note. **Chart Positions…** adds or
   changes them (see [below](#chart-positions)).
 - **Your Copy**: medium, label number, date bought, price paid, notes, your rating (1 to 10), your own genres (shown before

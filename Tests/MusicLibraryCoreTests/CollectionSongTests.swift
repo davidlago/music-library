@@ -131,4 +131,17 @@ import Testing
         #expect(found("myrating:>=8") == ["Help!"] && found("myrating:none") == ["Plain"])
         #expect(found("suzanne") == ["Hollies"] && found("genre:beat") == ["Help!"] && found("ron") == ["Hollies"])
     }
+
+    @Test func namesTheSingerOnCompilations() {
+        func other(_ artist: String, filed: String? = nil, album: String) -> String? {
+            CollectionSong.otherArtist(of: TracklistEntry(disc: 1, number: 1, title: "Sugar Sugar", artist: artist),
+                                       filed: filed.map { CollectionSong(disc: 1, number: 1, title: "Sugar Sugar", artist: $0) }, albumArtist: album)
+        }
+        #expect(other("THE ARCHIES", album: "Various Artists") == "THE ARCHIES")
+        #expect(other("", filed: "THE ARCHIES", album: "Various Artists") == "THE ARCHIES")
+        #expect(other("The Archies", filed: "ARCHIES", album: "Various Artists") == "The Archies")
+        // The album's own artist isn't repeated under every song, however it's written.
+        #expect(other("THE ARCHIES", album: "The Archies") == nil)
+        #expect(other("", album: "The Archies") == nil && other(" ", album: "") == nil)
+    }
 }

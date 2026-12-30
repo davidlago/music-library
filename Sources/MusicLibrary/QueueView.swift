@@ -87,7 +87,7 @@ private struct QueueRow: View {
                 Text(track.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            Text(formatTime(track.duration)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(track.isStreamed ? "Sample" : formatTime(track.duration)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
         .help(isCurrent ? track.title : "Double-click to play")

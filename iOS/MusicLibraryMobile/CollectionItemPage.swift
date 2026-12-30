@@ -52,7 +52,7 @@ private struct CollectionItemContent: View {
                                            grade: item.mediaGrade, pricing: market.pricing.contains(item.id)) { market.price(item, force: true) }
                 }
                 yourCopy(state)
-                AlbumTrackList(album: model.album(for: item), tracks: tracks, info: info, source: title)
+                AlbumTrackList(album: model.album(for: item), tracks: tracks, info: info, source: title, artist: item.artist)
                 release
                 otherCopies
                 if let text = info?.description, let info {

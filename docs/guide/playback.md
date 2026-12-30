@@ -36,6 +36,18 @@ Click the cover to expand **Now Playing**: a large cover, the song's details and
 
 ![Now Playing: the Round Midnight soundtrack's cover large, with the song's genre, label, catalog number, barcode and release details](../screenshots/now-playing.png)
 
+## Samples from Apple Music
+
+On the Mac, a song on a CD, record or album that isn't in your digital collection has a play button of its own. It plays a
+30-second sample from Apple Music, with no account or subscription, then goes on to the songs after it (your own files
+where you have them). **Play Samples** on a copy's page plays the whole album's, and right-clicking a song offers
+**Play Next** and **Add to Queue**.
+
+- The album is looked up on Apple Music, or each song by its title and singer on a compilation, so a sample may be another
+  recording of the song. A song Apple Music doesn't have is skipped.
+- Samples aren't listens: they don't go to Last.fm or your listening history, can't be liked, and aren't kept in the queue
+  when you quit.
+
 ## The play queue
 
 The queue works like a streaming app's: the list you started playing from, plus songs you add.

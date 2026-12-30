@@ -9,7 +9,9 @@ struct FormatCaption: View {
     var lineLimit: Int? = 1
 
     var body: some View {
-        if let format = player.currentTrack?.audioFormat {
+        if player.currentTrack?.isStreamed == true {
+            Text("30-second sample · Apple Music").font(font).foregroundStyle(.secondary).lineLimit(lineLimit)
+        } else if let format = player.currentTrack?.audioFormat {
             HStack(spacing: 0) {
                 Text(format.summary).foregroundStyle(.secondary)
                 if player.isAirPlaying {
@@ -183,7 +185,7 @@ struct NowPlayingBar: View {
             .help("Show Now Playing")
             .onHover { hovering = $0 }
             Group {
-                if let track = player.currentTrack { LikeButton(model: model, track: track, font: .title3) }
+                if let track = player.currentTrack, !track.isStreamed { LikeButton(model: model, track: track, font: .title3) }
             }
             .frame(width: 20)
 
@@ -197,6 +199,11 @@ struct NowPlayingBar: View {
         .overlay(alignment: .top) {
             if player.isDownloading {
                 Label("Downloading from iCloud…", systemImage: "icloud.and.arrow.down").font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(.regularMaterial, in: Capsule())
+                    .offset(y: -26)
+            } else if player.isFindingStream {
+                Label("Finding it on Apple Music…", systemImage: "magnifyingglass").font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(.regularMaterial, in: Capsule())
                     .offset(y: -26)

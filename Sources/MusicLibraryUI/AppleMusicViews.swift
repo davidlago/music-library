@@ -224,11 +224,14 @@ public final class AppleMusicPages {
     public private(set) var states: [String: State] = [:]
     @ObservationIgnored private var failed: Set<String> = []
     @ObservationIgnored private let finder: ApplePreviewFinder
+    /// Shared with whatever else asks Apple for the same pages' songs, so together they keep to Apple's limit.
+    @ObservationIgnored public let client: ApplePreviewClient
     public let country: String
 
     public init(country: String = Locale.current.region?.identifier ?? "US") {
         self.country = country
-        finder = ApplePreviewFinder(client: ApplePreviewClient(country: country))
+        client = ApplePreviewClient(country: country)
+        finder = ApplePreviewFinder(client: client)
     }
 
     static func key(_ query: AppleMusicAlbumQuery) -> String {

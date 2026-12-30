@@ -306,6 +306,8 @@ struct AlbumTrackList: View {
     let tracks: [Track]
     let info: AlbumInfo?
     let source: String
+    /// The album's artist when `album` is nil (none of it is in the library).
+    var artist = ""
     @State private var missing: Track?
 
     /// Nothing of it is in the library: every row is greyed out, without saying so on each.
@@ -424,7 +426,12 @@ struct AlbumTrackList: View {
     private func missingRow(_ entry: TracklistEntry) -> some View {
         HStack(spacing: 12) {
             Text(entry.displayPosition).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(width: 28)
-            Text(entry.title).lineLimit(2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.title).lineLimit(2)
+                if let artist = CollectionSong.otherArtist(of: entry, albumArtist: album?.artist ?? self.artist) {
+                    Text(artist).font(.caption).lineLimit(1)
+                }
+            }
             Spacer(minLength: 6)
             if !trackless {
                 Text("No digital copy").font(.caption2)

@@ -129,6 +129,13 @@ public struct CollectionSong: Codable, Hashable, Sendable {
         return name.isEmpty ? nil : name
     }
 
+    /// Who sings a song you have no file of, when it isn't the album's artist: what the track list says, else what's filed.
+    public static func otherArtist(of entry: TracklistEntry, filed: CollectionSong? = nil, albumArtist: String) -> String? {
+        let name = entry.artist.isEmpty ? filed?.artist ?? "" : entry.artist
+        let key = TextNormalizer.normalize(name)
+        return key.isEmpty || key == TextNormalizer.normalize(albumArtist) ? nil : name
+    }
+
     /// The song to file for a row that has none yet.
     public init(row: AlbumTracklist.Row) {
         switch row {

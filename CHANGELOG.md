@@ -20,6 +20,11 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
   own genres and a full release date. **Update Album Info** on its page looks chart positions up on Wikipedia, fills in
   the missing ones and asks before replacing any of yours, with links to check each one. Find them with `chart:1`, `chart:uk<=10` and `myrating:>=8`. Notes can now be up
   to 100,000 characters.
+- **See who sings each song on a compilation you haven't digitized.** The track list of a CD or record names the singer
+  under each song when it isn't the album's artist, on the Mac and the iPhone, as it already did for songs you have files of.
+- **Listen to CDs and records you haven't digitized.** Every song without a file has a play button for a 30-second sample from
+  Apple Music, no subscription needed, and **Play Samples** plays the whole album or adds it to the queue (Mac). See
+  [Playback](https://github.com/davidlago/music-library/blob/main/docs/guide/playback.md#samples-from-apple-music).
 - **Insights ▸ Charts, a new page about your hits.** Number ones, Top 10s and Top 40s through the years, by artist, album,
   decade and genre, the US against the UK, and every charted song to search and sort. Filter all of it at once by place,
   chart, years, CD or vinyl, genre and artist (Mac). See

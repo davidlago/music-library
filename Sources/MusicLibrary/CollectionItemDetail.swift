@@ -113,6 +113,8 @@ struct CollectionItemDetail: View {
                         .buttonStyle(.prominent)
                     Button { model.play(item: item, shuffled: true) } label: { Label("Shuffle", systemImage: "shuffle") }
                         .buttonStyle(.outline)
+                } else {
+                    sampleButtons(item, info)
                 }
                 if let album {
                     Button("Open Album") { model.navigationPath.append(album) }
@@ -128,9 +130,7 @@ struct CollectionItemDetail: View {
                     SpinThisLink(isVinyl: item.medium == .vinyl, spinning: model.spins.isSpinning(itemID: item.id)) { model.spin(item) }
                 }
                 if !model.isSampleLibrary, !item.album.isEmpty {
-                    AppleMusicAlbumLink(pages: model.appleMusic, query: AppleMusicAlbumQuery(
-                        title: item.album, artist: item.artist, year: item.year, tracks: model.collection.libraryTracks(item),
-                        copies: [item] + model.collection.copies(albumKey: item.albumKey).filter { $0.id != item.id }, info: info))
+                    AppleMusicAlbumLink(pages: model.appleMusic, query: appleMusicQuery(item, info))
                 }
             }
             shelfNeighbors(item).padding(.top, 4)
@@ -407,12 +407,50 @@ struct CollectionItemDetail: View {
 
     // MARK: Tracks
 
+    /// The release's tracks, else the ones filed on the copy, with the library's songs filled in.
+    private func rows(_ item: CollectionItem, _ info: AlbumInfo?) -> [AlbumTracklist.Row] {
+        let list = info?.tracklist ?? []
+        return AlbumTracklist.merge(library: model.collection.libraryTracks(item),
+                                    tracklist: list.isEmpty ? (model.collection.filedSongs[item.id] ?? []).map(\.entry) : list)
+    }
+
+    private func appleMusicQuery(_ item: CollectionItem, _ info: AlbumInfo?) -> AppleMusicAlbumQuery {
+        AppleMusicAlbumQuery(title: item.album, artist: item.artist, year: item.year, tracks: model.collection.libraryTracks(item),
+                             copies: [item] + model.collection.copies(albumKey: item.albumKey).filter { $0.id != item.id }, info: info)
+    }
+
+    /// The tracks you have no file of, as songs on Apple Music for the player's queue, by row.
+    private func streams(_ item: CollectionItem, _ info: AlbumInfo?, _ rows: [AlbumTracklist.Row]) -> [String: Track] {
+        guard !model.isSampleLibrary else { return [:] }
+        let filed = CollectionSong.lineUp(model.collection.filedSongs[item.id] ?? [], with: rows).byRow
+        return model.streamTracks(AppleStream.streams(item: item, rows: rows, filed: filed, album: appleMusicQuery(item, info)),
+                                  cover: model.coverURL(for: item))
+    }
+
+    /// Play Samples and its queue menu, for a copy with nothing digitized.
+    @ViewBuilder
+    private func sampleButtons(_ item: CollectionItem, _ info: AlbumInfo?) -> some View {
+        let rows = rows(item, info)
+        let streams = streams(item, info, rows)
+        let songs = rows.compactMap { streams[$0.id] }
+        if !songs.isEmpty {
+            Button { model.player.play(queue: songs, startAt: 0, source: item.album) } label: {
+                Label("Play Samples", systemImage: "play.fill")
+            }
+            .buttonStyle(.prominent)
+            .help("Play a 30-second sample of each song from Apple Music")
+            Menu { QueueMenuButtons(player: model.player) { songs } } label: { Label("Queue", systemImage: "text.badge.plus") }
+                .buttonStyle(.outline)
+                .fixedSize()
+                .help("Play the album's samples next, or after what's in the queue")
+        }
+    }
+
     @ViewBuilder
     private func tracks(_ item: CollectionItem, _ info: AlbumInfo?) -> some View {
-        let songs = model.collection.libraryTracks(item)
         let filed = model.collection.filedSongs[item.id] ?? []
-        let list = info?.tracklist ?? []
-        let rows = AlbumTracklist.merge(library: songs, tracklist: list.isEmpty ? filed.map(\.entry) : list)
+        let rows = rows(item, info)
+        let streams = streams(item, info, rows)
         let details = CollectionSong.lineUp(filed, with: rows)
         let unplaced = details.rest.filter { $0.chart != nil || $0.note != nil }
         let discs = Array(Set(rows.map(\.disc))).sorted()
@@ -458,9 +496,12 @@ struct CollectionItemDetail: View {
                         }
                         ForEach(rows.filter { $0.disc == disc }) { row in
                             AlbumTrackRow(row: row, albumArtist: item.artist, total: playTotal(row), showsPositions: positions,
-                                          song: details.byRow[row.id], saveSong: item.isEditable ? { model.saveSong($0, itemID: item.id) } : nil) {
+                                          song: details.byRow[row.id], saveSong: item.isEditable ? { model.saveSong($0, itemID: item.id) } : nil, stream: streams[row.id],
+                                          marksMissing: !playable.isEmpty) {
                                 if case .owned(let t, _) = row, let i = playable.firstIndex(of: t) {
                                     model.player.play(queue: playable, startAt: i, source: item.album)
+                                } else {
+                                    model.play(rows: rows, streams: streams, from: row, source: item.album)
                                 }
                             }
                         }

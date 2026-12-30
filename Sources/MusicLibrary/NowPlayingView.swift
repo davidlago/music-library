@@ -73,7 +73,7 @@ struct NowPlayingView: View {
                     Kicker("Now Playing")
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         PageTitle(m.title, size: 54, lineLimit: 2)
-                        LikeButton(model: model, track: track, font: .title)
+                        if !track.isStreamed { LikeButton(model: model, track: track, font: .title) }
                     }
                     Text(m.artist).font(AppFont.serif(26).italic()).foregroundStyle(AppColor.accent).lineLimit(1)
                     Text(albumLine(m)).font(.title3).foregroundStyle(AppColor.muted).lineLimit(1)
@@ -94,7 +94,7 @@ struct NowPlayingView: View {
                     .padding(.bottom, 12)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     PageTitle(m.title, size: 38, lineLimit: 2).multilineTextAlignment(.center)
-                    LikeButton(model: model, track: track, font: .title2)
+                    if !track.isStreamed { LikeButton(model: model, track: track, font: .title2) }
                 }
                 Text(m.artist).font(AppFont.serif(21).italic()).foregroundStyle(AppColor.accent).lineLimit(1)
                 Text(albumLine(m)).font(.headline).foregroundStyle(AppColor.muted).lineLimit(1)
@@ -146,7 +146,7 @@ struct ScrobbleCaption: View {
 
     var body: some View {
         let scrobbler = model.scrobbler
-        if scrobbler.isActive, let track = model.player.currentTrack, track.duration > ListenTracker.minimumDuration {
+        if scrobbler.isActive, let track = model.player.currentTrack, !track.isStreamed, track.duration > ListenTracker.minimumDuration {
             Label(scrobbler.currentPlayScrobbled ? "Scrobbled to Last.fm" : "Will scrobble to Last.fm",
                   systemImage: scrobbler.currentPlayScrobbled ? "checkmark.circle.fill" : "dot.radiowaves.left.and.right")
                 .font(.caption).foregroundStyle(.secondary)

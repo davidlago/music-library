@@ -333,6 +333,8 @@ final class AppModel {
     @ObservationIgnored let previews = PreviewPlayer()
     /// Album pages on Apple Music, for Open in Apple Music on album and copy pages.
     @ObservationIgnored let appleMusic = AppleMusicPages()
+    /// Songs in the queue that you have no file of, played from Apple Music.
+    @ObservationIgnored private(set) lazy var streams = AppleStreamStore(client: appleMusic.client)
     @ObservationIgnored let scrobbler = Scrobbler(openURL: { NSWorkspace.shared.open($0) })
     /// Spin This: a CD or record playing on your own turntable or CD player, scrobbled to Last.fm.
     @ObservationIgnored private(set) var spins: SpinController!
@@ -404,7 +406,12 @@ final class AppModel {
         player.matchOutputBitDepth = matchOutputBitDepth
         player.formatProvider = { [unowned self] track in await self.probeAudioFormat(track) }
         let scrobbler = scrobbler
+        player.streamURL = { [unowned self] in try await self.streams.sampleURL(for: $0) }
+        player.streamCover = { [unowned self] in self.streams.cover(for: $0) }
+        player.prefetchStream = { [unowned self] in self.streams.prefetch($0) }
         player.onTrackStart = { [unowned self] track in
+            // A 30-second sample isn't a listen: nothing goes to Last.fm or the history (and it has no row there).
+            guard !track.isStreamed else { self.finishPlay(); return }
             scrobbler.trackStarted(track)
             self.startPlay(track)
             // Saved now too, so a crash keeps the queue (the position is saved on quit).
@@ -1829,12 +1836,28 @@ final class AppModel {
         return albums.flatMap { (try? db.tracks(album: $0.album, artist: name)) ?? [] }
     }
 
+    /// The queue's tracks for songs on Apple Music, by row.
+    func streamTracks(_ streams: [String: AppleStream], cover: URL?) -> [String: Track] {
+        let list = Array(streams)
+        return Dictionary(uniqueKeysWithValues: zip(list.map(\.key), self.streams.tracks(list.map(\.value), cover: cover)))
+    }
+
+    /// Plays a track list from `row` on: your own files where there are some, Apple Music's samples for the rest.
+    func play(rows: [AlbumTracklist.Row], streams: [String: Track], from row: AlbumTracklist.Row, source: String) {
+        let songs = rows.compactMap { r -> (id: String, track: Track)? in
+            if case .owned(let t, _) = r { return (r.id, t) }
+            return streams[r.id].map { (r.id, $0) }
+        }
+        guard let start = songs.firstIndex(where: { $0.id == row.id }) else { return }
+        player.play(queue: songs.map(\.track), startAt: start, source: source)
+    }
+
     func coverURL(forAlbum a: AlbumSummary) -> URL? {
         LibraryPath.coverURL(forTrackAt: a.firstTrackPath, root: libraryRoot)
     }
 
     func coverURL(for track: Track) -> URL? {
-        track.coverURL(root: libraryRoot)
+        track.isStreamed ? streams.cover(for: track) : track.coverURL(root: libraryRoot)
     }
 
     /// Asks (in `ContentView`) before removing `tracks` from the library; `title` names them, e.g. an album.

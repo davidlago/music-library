@@ -446,6 +446,9 @@ struct AlbumDetail: View {
         let discs = Array(Set(rows.map(\.disc))).sorted()
         let missing = rows.filter { if case .missing = $0 { true } else { false } }.count
         let playable = rows.compactMap { if case .owned(let t, _) = $0 { t } else { nil } }
+        let streams = missing == 0 || model.isSampleLibrary ? [:] : model.streamTracks(AppleStream.streams(
+            key: AlbumInfoStore.key(album), title: album.album, artist: album.artist, year: album.year, rows: rows, filed: filed,
+            album: appleMusicQuery(info)), cover: model.coverURL(forAlbum: album))
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(title: "Tracks")
@@ -468,8 +471,9 @@ struct AlbumDetail: View {
                     }
                     ForEach(rows.filter { $0.disc == disc }) { row in
                         AlbumTrackRow(row: row, albumArtist: album.artist, total: playTotal(row), song: filed[row.id],
-                                      saveSong: copy.map { c in { model.saveSong($0, itemID: c.id) } }) {
+                                      saveSong: copy.map { c in { model.saveSong($0, itemID: c.id) } }, stream: streams[row.id]) {
                             if case .owned(let t, _) = row, let i = playable.firstIndex(of: t) { play(playable, at: i) }
+                            else { model.play(rows: rows, streams: streams, from: row, source: album.album) }
                         }
                     }
                 }
@@ -505,6 +509,10 @@ struct AlbumTrackRow: View {
     var song: CollectionSong?
     /// Saves a change to it; nil when there's no copy to keep it on.
     var saveSong: ((CollectionSong) -> Void)?
+    /// The song on Apple Music, for one that isn't in the library.
+    var stream: Track?
+    /// Says so on a song that isn't in the library; not when none of the album's are.
+    var marksMissing = true
     let play: () -> Void
     @State private var hovering = false
     @State private var editing = false
@@ -578,24 +586,51 @@ struct AlbumTrackRow: View {
     }
 
     private func missing(_ entry: TracklistEntry) -> some View {
-        HStack(spacing: 12) {
+        let isCurrent = stream != nil && model.player.currentTrack?.id == stream?.id
+        let playing = isCurrent && model.player.isPlaying
+        return HStack(spacing: 12) {
             Text(showsPositions ? entry.displayPosition : String(entry.number)).monospacedDigit().frame(width: 24).opacity(0.6)
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.title).lineLimit(1).opacity(0.6)
+                Text(entry.title).lineLimit(1).opacity(isCurrent ? 1 : 0.6)
+                    .foregroundStyle(isCurrent ? AnyShapeStyle(AppColor.accent) : AnyShapeStyle(.secondary))
+                if let artist = CollectionSong.otherArtist(of: entry, filed: song, albumArtist: albumArtist) {
+                    PersonLinks(names: CollaborationGraph.splitArtists(artist)) { model.showMusicDNA($0) }.font(.caption)
+                }
                 if let song { SongDetailsLine(song: song) }
             }
             Spacer()
             Group {
-                Text("Not in digital collection").font(.caption2)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().strokeBorder(AppColor.separator, lineWidth: 0.5))
+                if marksMissing {
+                    Text("Not in digital collection").font(.caption2)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().strokeBorder(AppColor.separator, lineWidth: 0.5))
+                }
                 Text(entry.duration.map(formatTime) ?? "").monospacedDigit().frame(width: 46, alignment: .trailing)
             }
             .opacity(0.6)
+            if stream != nil {
+                Button { isCurrent ? model.player.togglePlayPause() : play() } label: {
+                    Image(systemName: playing ? "pause.circle.fill" : "play.circle").font(.title3)
+                        .foregroundStyle(isCurrent || hovering ? AnyShapeStyle(AppColor.accent) : AnyShapeStyle(.secondary))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(playing ? "Pause" : "Play a 30-second sample from Apple Music, then the songs after it")
+                .accessibilityLabel(playing ? "Pause \(entry.title)" : "Play a sample of \(entry.title)")
+            }
         }
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(hovering && stream != nil ? AppColor.fill : Color.clear)
         .contentShape(Rectangle())
-        .contextMenu { editButton }
+        .onHover { hovering = $0 }
+        .onTapGesture(count: 2) { if stream != nil { play() } }
+        .contextMenu {
+            if let stream {
+                Button("Play Sample", action: play)
+                QueueMenuButtons(player: model.player) { [stream] }
+            }
+            editButton
+        }
     }
 }

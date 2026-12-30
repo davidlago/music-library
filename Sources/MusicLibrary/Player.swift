@@ -32,6 +32,14 @@ final class Player {
     @ObservationIgnored var isOffloaded: (@MainActor (Track) -> Bool)?
     @ObservationIgnored var download: (@MainActor (Track) async -> Bool)?
     @ObservationIgnored var prefetch: (@MainActor (Track) -> Void)?
+    /// A song with no file, played from Apple Music (`Track.isStreamed`): where its clip is (nil: Apple doesn't have
+    /// it), its cover, and looking up the next one ahead.
+    @ObservationIgnored var streamURL: (@MainActor (Track) async throws -> URL?)?
+    @ObservationIgnored var streamCover: (@MainActor (Track) -> URL?)?
+    @ObservationIgnored var prefetchStream: (@MainActor (Track) -> Void)?
+    /// The current song is being looked up on Apple Music before it plays.
+    private(set) var isFindingStream = false
+    @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     /// The current song is being downloaded from iCloud before it plays.
     private(set) var isDownloading = false
     /// The player's audio goes to an AirPlay device (picked with `AirPlayButton`), not the Mac's output: the
@@ -151,6 +159,7 @@ final class Player {
         restoredPaused = false
         loadGeneration += 1
         isDownloading = false
+        isFindingStream = false
         avPlayer.pause()
         avPlayer.replaceCurrentItem(with: nil)
         queue.clear(); isPlaying = false; currentTime = 0; duration = 0; cover = nil; outputState = nil
@@ -162,6 +171,11 @@ final class Player {
         restoredPaused = false
         guard let track = queue.current else { return }
         isDownloading = false
+        isFindingStream = false
+        if track.isStreamed {
+            findThenPlay(track, at: position)
+            return
+        }
         guard let url = track.resolvedFileURL(root: root), FileManager.default.fileExists(atPath: url.path) else {
             if isOffloaded?(track) == true, let download {
                 downloadThenPlay(track, at: position, with: download)
@@ -224,8 +238,54 @@ final class Player {
         }
     }
 
-    /// The song after the current one, fetched ahead when it's offloaded.
+    /// Finds a song on Apple Music, then plays its sample. One Apple doesn't have is skipped; when Apple can't be
+    /// reached playback stops there, instead of running through the rest of the queue.
+    private func findThenPlay(_ track: Track, at position: Double) {
+        loadGeneration += 1
+        let generation = loadGeneration
+        avPlayer.pause()
+        avPlayer.replaceCurrentItem(with: nil)
+        isPlaying = true
+        isFindingStream = true
+        lastError = nil
+        outputState = nil
+        currentTime = position
+        duration = AppleStream.sampleLength
+        loadCover(for: track)
+        Task { [weak self] in
+            let result: Result<URL?, any Error>
+            do { result = .success(try await self?.streamURL?(track)) } catch { result = .failure(error) }
+            guard let self, generation == self.loadGeneration else { return }
+            self.isFindingStream = false
+            switch result {
+            case .success(let url?): self.start(url: url, at: position)
+            case .success(nil): self.skipStream("“\(track.title)” isn't on Apple Music.")
+            case .failure: self.failStream("Couldn't reach Apple Music.")
+            }
+        }
+    }
+
+    /// Goes on to the next song, still saying why this one didn't play.
+    private func skipStream(_ message: String) {
+        if queue.advance() { loadCurrent() } else { failStream(message) }
+        lastError = message
+    }
+
+    /// Stops at the current song; pressing play tries it again.
+    private func failStream(_ message: String) {
+        isPlaying = false
+        restoredPaused = true
+        currentTime = 0
+        lastError = message
+        updateNowPlaying()
+    }
+
+    /// The song after the current one, fetched ahead when it's offloaded or on Apple Music.
     private func prefetchNext() {
+        if let index = queue.index, queue.entries.indices.contains(index + 1), queue.entries[index + 1].track.isStreamed {
+            prefetchStream?(queue.entries[index + 1].track)
+            return
+        }
         guard let prefetch, let index = queue.entries.firstIndex(where: { $0.id == queue.currentEntry?.id }),
               queue.entries.indices.contains(index + 1) else { return }
         prefetch(queue.entries[index + 1].track)
@@ -234,7 +294,15 @@ final class Player {
     private func start(url: URL, at position: Double) {
         // Without precise timing AVFoundation estimates positions in FLAC files without a seek table, so a seek
         // lands seconds away from where the clock says and the song runs past its length.
-        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
+        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: url.isFileURL ? [AVURLAssetPreferPreciseDurationAndTimingKey: true] : nil))
+        let generation = loadGeneration
+        statusObservation = url.isFileURL ? nil : item.observe(\.status) { @Sendable [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in
+                guard let self, generation == self.loadGeneration else { return }
+                self.failStream("Couldn't play the sample from Apple Music.")
+            }
+        }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.trackEnded() }
@@ -258,7 +326,7 @@ final class Player {
     }
 
     private func loadCover(for track: Track) {
-        cover = track.coverURL(root: root).flatMap { NSImage(contentsOf: $0) }
+        cover = (track.isStreamed ? streamCover?(track) : track.coverURL(root: root)).flatMap { NSImage(contentsOf: $0) }
         updateNowPlaying()
     }
 
