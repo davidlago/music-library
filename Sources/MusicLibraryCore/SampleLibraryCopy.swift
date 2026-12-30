@@ -13,9 +13,7 @@ public enum SampleLibraryCopy {
 
     /// Where the copy goes: Application Support/MusicLibrary/Sample Library (inside the container when sandboxed).
     public static var copyLocation: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("MusicLibrary/Sample Library", isDirectory: true)
+        AppCopy.supportFolder.appendingPathComponent("Sample Library", isDirectory: true)
     }
 
     /// True when `root` is the sample's copy.

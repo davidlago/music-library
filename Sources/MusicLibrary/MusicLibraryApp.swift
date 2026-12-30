@@ -9,6 +9,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TitleBarDrag.install()
     }
 
+    /// Takes files opened with the app (a Music Collector database), once there's a window; ones that came first wait.
+    var open: (@MainActor @Sendable ([URL]) -> Void)? {
+        didSet {
+            guard let open, !waiting.isEmpty else { return }
+            let urls = waiting
+            waiting = []
+            // After the window is up, so the sheet has something to attach to.
+            DispatchQueue.main.async { open(urls) }
+        }
+    }
+    private var waiting: [URL] = []
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
+        if let open { open(files) } else { waiting += files }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
@@ -32,9 +50,12 @@ struct MusicLibraryApp: App {
         WindowGroup("Music Library") {
             ContentView()
                 .environment(model)
+                .onAppear { delegate.open = { model.importURLs($0) } }
                 // Room for the Radio DJ's pane beside the pages while it's on the air.
                 .frame(minWidth: model.radioDJ.session == nil ? 900 : 900 + RadioDJPanel.width, minHeight: 560)
         }
+        // Files opened with the app go to the window that's there (`AppDelegate`), not to a new one each.
+        .handlesExternalEvents(matching: [])
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Add to Physical Collection…") { model.addToCollection() }
@@ -59,6 +80,7 @@ struct MusicLibraryApp: App {
                 Group {
                     Button("Add to Physical Collection…") { model.addToCollection() }
                     Button("Add Albums You Own…") { model.addLibraryAlbums() }
+                    Button("Import from Music Collector…") { model.importCollection() }
                     Divider()
                     Button("Find by Label…") { model.findByLabel() }
                         .keyboardShortcut("l", modifiers: .command)

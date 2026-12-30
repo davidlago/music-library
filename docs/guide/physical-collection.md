@@ -77,6 +77,39 @@ later.
 - [Local Library CDs](local-library.md) and [Shop](shop.md) say when you already have a CD ("In your
   physical collection: CD #142") and have **I Own This** to add it.
 
+## Importing from Music Collector
+
+**Physical Collection ▸ Import from Music Collector…** (also in the Shelf's **Add** menu) adds the CDs and records filed
+in Collectorz.com's Music Collector for Windows. Copy its `.muc` file to the Mac (it's in the Music Collector folder in
+the PC's Documents) and choose it, or drop it on the window. Before anything is added, you see what's in it:
+
+- **Shelf Labels.** Many people keep the label on the case in Music Collector's Cat Number field. The import lists each
+  kind of label it finds, with how many there are and their numbers, and you choose what's added to each. CDs and vinyl
+  have one series each here, so with `LP`, `OR` and `VA` labels you might leave `LP` as it is, add 10,000 to `OR` and
+  20,000 to `VA`: `OR 1` is then Vinyl #10,001. Untick a kind to import it without labels. If the field holds the
+  record company's catalog numbers instead, turn off **The Cat Number field has my shelf labels**.
+- **Join the discs of a set that have the same label.** "Gold (CD 1)" and "Gold (CD 2)" become one item with two discs.
+- **Import what each one cost.** Prices are taken as they are, in your Mac's currency.
+
+Songs that are files on the PC are left out, and so are the program's own cover pictures, which aren't in the file.
+
+Each album comes with its songs as they're filed, with their notes and chart positions (a field people often add in Music
+Collector: "1 USA - 10 UK 1965"), and its genres, rating, full release date and notes.
+
+Nothing you've filled in changes. A label number that something of yours has isn't given to a second item: the
+imported one gets no label, and the number goes in its notes. Importing the same file again adds only
+what's new in it, and fills in what's still blank on the albums it added before; their covers, editions and everything you've
+changed stay as they are.
+
+Afterwards the albums are looked up on MusicBrainz by barcode, by the disc's track lengths, then by artist and title,
+and on Discogs too once [it's connected](#sync-to-discogs). Each one found gets its cover, properly written names, and
+whatever was blank; when only the album is certain, not the pressing, the edition's details stay blank for you to pick with
+**Change Edition…**. A few thousand albums take an hour or two. The Shelf shows how far it is, with **Pause** and **Continue**, and
+it goes on the next time you open the app. To look up again what wasn't found, open **Import from Music Collector…**.
+
+> The `.muc` format isn't documented, so only the version this was made for (Music Collector's file version 340) is known to
+> work. Another one is refused rather than imported wrongly.
+
 ## Ripping, digitizing and linking
 
 A CD or record doesn't need any music in your digital collection, but when there is some, the item links to it.
@@ -114,7 +147,10 @@ Click any CD or record to open its page.
   your digital collection, and offers what fits: **Rip Now** when the CD is in a drive, **Digitize…** or **Digitize the
   Rest…** for a record, **Import Files…** or **Import a Transfer…**, **Link…**, **Rip Again**.
 - **Tracks**: the release's track list, a record's with its sides; songs not in your digital collection are dimmed.
-- **Your Copy**: medium, label number, date bought, price paid, notes, [condition and runouts](#pressing-and-condition),
+  Under a song is where it charted, when that's filed ("#1 US · #10 UK (1965)"), and its note. **Chart Positions…** adds or
+  changes them (see [below](#chart-positions)).
+- **Your Copy**: medium, label number, date bought, price paid, notes, your rating (1 to 10), your own genres (shown before
+  the ones found on the internet), release date, [condition and runouts](#pressing-and-condition),
   edition and cover, all edited in place. A new cover can go to the digital album too.
 - **What It's Worth**: see [below](#what-its-worth).
 - **Your Other Copies**, and the album's description, reviews and links.
@@ -122,6 +158,22 @@ Click any CD or record to open its page.
   **Shop for This CD** (or **Shop for This Record**) and **Remove from Physical Collection…**.
 
 An album page lists **Your Copies** (CDs, records and downloads), with what the album has cost you per play.
+
+### Chart positions
+
+Keep where an album's songs charted, on the Mac:
+
+- **When you add a CD or record**, click **Add Chart Positions…** next to **Charts** in Add to Physical Collection. The
+  edition's track list comes up to fill in, and what you enter is saved when you add it.
+- **For one you have**, click **Chart Positions…** beside **Tracks** on its page (or its album's page).
+- **For one song**, right-click it ▸ **Chart Positions and Note…**.
+
+Each song has its highest place in the US and in the UK, the year, and a note. **Other charts** takes any other, with its
+place and year: `1 Country 1978`. Tab goes from field to field. Leave songs that didn't chart blank. For an album with no
+track list, or a song missing from it, **Add Song** adds a line to name yourself.
+
+[Insights ▸ Charts](insights.md#charts) shows all of them together, and [search](search.md) finds them: `chart:1`,
+`chart:uk<=10`, `chart:none`.
 
 ### Pressing and condition
 

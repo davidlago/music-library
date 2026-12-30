@@ -7,6 +7,28 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 
 ## Unreleased
 
+- **Import a collection from Music Collector.** **Physical Collection ▸ Import from Music Collector…** adds the CDs and
+  records filed in Collectorz.com's Music Collector for Windows (a `.muc` file) to your Physical Collection, with their
+  shelf labels, track lists, barcodes, dates, prices, notes, genres, ratings and songs' chart positions. It lists the kinds of label it finds in the file ("CD", "LP"…)
+  and you choose how each is numbered here, so `LP 12` can stay Vinyl #12 while `VA 12` becomes Vinyl #20,012. Covers
+  and missing details are then looked up in the background, continuing after a restart. Importing the
+  file again only adds what's new and fills in blanks. See
+  [Importing from Music Collector](https://github.com/davidlago/music-library/blob/main/docs/guide/physical-collection.md#importing-from-music-collector).
+- **Chart positions, and more of your own details.** A CD or record's page shows where its songs charted ("#1 US · #10 UK
+  (1965)") and a note for each. Enter them when you add a CD or record (**Add Chart Positions…**), or with **Chart
+  Positions…** on its page. **Your Copy** also has your rating (1 to 10), your
+  own genres and a full release date. Find them with `chart:1`, `chart:uk<=10` and `myrating:>=8`. Notes can now be up
+  to 100,000 characters.
+- **Insights ▸ Charts, a new page about your hits.** Number ones, Top 10s and Top 40s through the years, by artist, album,
+  decade and genre, the US against the UK, and every charted song to search and sort. Filter all of it at once by place,
+  chart, years, CD or vinyl, genre and artist (Mac). See
+  [Charts](https://github.com/davidlago/music-library/blob/main/docs/guide/insights.md#charts).
+- **Artist pictures arrive in minutes.** They now come from Deezer first (only when the name matches exactly), instead of
+  waiting for MusicBrainz, and Wikipedia's photos still take their place when there are some. Artist and album info
+  also keeps going when MusicBrainz turns requests away, where one refusal used to end the whole download.
+  **Update All Now** includes artists you only own on CD or vinyl.
+- **Music DNA works from every artist's page.** The button was greyed out for artists you only own on CD or vinyl (Mac).
+
 ## 1.43.1
 
 - **The app opens again after a spin.** If you'd stopped a **Spin This** (or let it finish) and left it for more than an

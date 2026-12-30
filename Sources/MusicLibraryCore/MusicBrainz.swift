@@ -350,13 +350,14 @@ public actor MusicBrainzClient {
         let contactInfo = contact.isEmpty ? AppInfo.homepage : "\(contact); \(AppInfo.homepage)"
         request.setValue("MusicLibrary/\(AppInfo.version) ( \(contactInfo) )", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        for attempt in 0..<2 {
+        // Overloaded, it sheds requests at random ("Retry-After: 1"), so the next try, a second later, may well work.
+        for attempt in 0..<4 {
             await throttle()
             let (data, response) = try await session.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code == 200 { return data }
             if code == 404 && allowNotFound { return nil }
-            if code == 503 && attempt == 0 { continue }
+            if code == 503 && attempt < 3 { try Task.checkCancellation(); continue }
             throw NetworkError.http(code, url.absoluteString)
         }
         throw NetworkError.http(503, url.absoluteString)

@@ -61,8 +61,7 @@ final class ConcertStore {
     @ObservationIgnored private var locateTask: Task<Void, Never>?
     @ObservationIgnored private let cacheURL: URL
 
-    init(cacheURL: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MusicLibrary/concerts.json")) {
+    init(cacheURL: URL = AppCopy.cachesFolder.appendingPathComponent("concerts.json")) {
         let d = UserDefaults.standard
         self.cacheURL = cacheURL
         postalCode = d.string(forKey: Keys.postalCode) ?? ""

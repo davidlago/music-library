@@ -85,7 +85,8 @@ The sidebar starts with **Listen Now**, then your collection and the tools aroun
 Once there's anything in your library or collection, the app opens on **Listen Now**: the album playing (or the one you
 played last) at the top, with Play, Shuffle and Open Album, then the albums you've been playing, your week in four
 numbers, what's up next in the queue, and the album's neighbors on the shelf when you own it with a label. The page
-takes its color from the album's cover, as album and artist pages do from their cover and photo.
+takes its color from the album's cover, as album and artist pages do from their cover and photo. With CDs or
+records in your collection but no music in the library yet, it opens on the **Shelf** instead.
 
 The search field at the top right searches everything (see [Search](search.md)), and the player floats at the bottom of
 the window (see [Playback](playback.md)).

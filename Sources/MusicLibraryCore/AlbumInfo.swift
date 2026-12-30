@@ -65,6 +65,14 @@ public struct TracklistEntry: Codable, Hashable, Sendable, Identifiable {
         self.credits = credits.flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    /// A release's tracks.
+    public static func list(_ release: ReleaseInfo) -> [TracklistEntry] {
+        release.tracks.map {
+            TracklistEntry(disc: $0.discNo, number: $0.trackNo, title: $0.title, artist: $0.artist, duration: $0.durationSeconds,
+                           recordingId: $0.recordingId, position: $0.numberLabel, credits: $0.credits)
+        }
+    }
+
     /// "A1" for a record's track, else the track number.
     public var displayPosition: String { position ?? String(number) }
 
@@ -210,11 +218,7 @@ extension AlbumInfo {
             }
         }
         if let release {
-            info.tracklist = release.tracks.map {
-                TracklistEntry(disc: $0.discNo, number: $0.trackNo, title: $0.title, artist: $0.artist,
-                               duration: $0.durationSeconds, recordingId: $0.recordingId, position: $0.numberLabel,
-                               credits: $0.credits)
-            }
+            info.tracklist = TracklistEntry.list(release)
             info.releaseCredits = release.credits.isEmpty ? nil : release.credits
         }
         if let wikipedia {

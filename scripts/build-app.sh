@@ -22,6 +22,10 @@
 #                   inherit it (Resources/Helper-Sandbox.entitlements), as the Mac App Store build is
 #   BUNDLE_ID=…     another bundle ID for a build without a profile (default local.musiclibrary), for a test copy that
 #                   keeps its own settings and container, e.g. BUNDLE_ID=local.musiclibrary.sandboxtest SANDBOX=1
+#   COPY_NAME="Dads Collection" (letters, digits, spaces and hyphens)
+#                   a second copy of the app that shares nothing with yours (AppCopy.swift): its own library in
+#                   ~/Music/<name>, settings, support files and keychain item, and no iCloud. Built next to the app, as
+#                   "build/Music Library - <name>.app".
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -42,6 +46,22 @@ DEFAULT_BUNDLE_ID=local.musiclibrary
 BUNDLE_ID="${BUNDLE_ID:-$DEFAULT_BUNDLE_ID}"
 SANDBOX="${SANDBOX:-0}"
 EXTRA_INFO=""
+DISPLAY_NAME="Music Library"
+APP="build/MusicLibrary.app"
+BUNDLE_NAME="MusicLibrary"
+if [[ -n "${COPY_NAME:-}" ]]; then
+    [[ "$COPY_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9\ -]{0,38}[A-Za-z0-9]$ ]] || fail "COPY_NAME takes letters, digits, spaces and hyphens"
+    # The names AppCopy.validated refuses: such a copy would open the app's own library.
+    case "$(tr '[:upper:]' '[:lower:]' <<< "$COPY_NAME")" in
+        musiclibrary|music|"music library") fail "COPY_NAME can't be the app's own library folder" ;;
+    esac
+    [[ -z "${PROVISIONING_PROFILE:-}" ]] || fail "COPY_NAME makes a copy without iCloud; leave out PROVISIONING_PROFILE"
+    BUNDLE_ID="local.musiclibrary.copy.$(tr '[:upper:] ' '[:lower:]-' <<< "$COPY_NAME")"
+    DISPLAY_NAME="Music Library - $COPY_NAME"
+    BUNDLE_NAME="$DISPLAY_NAME"
+    APP="build/$DISPLAY_NAME.app"
+    EXTRA_INFO="    <key>MusicLibraryCopyName</key><string>$COPY_NAME</string>"
+fi
 SIGNING=build/signing
 rm -rf "$SIGNING" && mkdir -p "$SIGNING"
 if [[ -n "${PROVISIONING_PROFILE:-}" ]]; then
@@ -118,7 +138,6 @@ fi
 
 if [[ "${BUNDLE_TOOLS:-1}" == "1" ]]; then scripts/build-tools.sh; fi
 
-APP="build/MusicLibrary.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/MusicLibrary" "$APP/Contents/MacOS/MusicLibrary"
@@ -163,8 +182,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
-    <key>CFBundleName</key><string>MusicLibrary</string>
-    <key>CFBundleDisplayName</key><string>Music Library</string>
+    <key>CFBundleName</key><string>${BUNDLE_NAME}</string>
+    <key>CFBundleDisplayName</key><string>${DISPLAY_NAME}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundleVersion</key><string>${BUILD}</string>
@@ -175,6 +194,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSLocalNetworkUsageDescription</key><string>Music Library finds the iPhone app on your local network to sync music to it.</string>
     <key>NSBonjourServices</key><array><string>_musiclib-sync._tcp</string><string>_musiclib-mac._tcp</string></array>
     <key>NSHumanReadableCopyright</key><string>© 2026 Dave Lago. MIT License.</string>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Music Collector Database</string>
+        <key>CFBundleTypeRole</key><string>Viewer</string>
+        <key>LSHandlerRank</key><string>Alternate</string>
+        <key>LSItemContentTypes</key><array><string>com.collectorz.music-collector.muc</string></array>
+    </dict></array>
+    <key>UTImportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>com.collectorz.music-collector.muc</string>
+        <key>UTTypeDescription</key><string>Music Collector Database</string>
+        <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+        <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>muc</string></array></dict>
+    </dict></array>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
 ${EXTRA_INFO}
@@ -202,4 +235,4 @@ if [[ -n "${PROVISIONING_PROFILE:-}" ]]; then cp "$PROVISIONING_PROFILE" "$APP/C
 # The hardened runtime blocks recording without the audio input entitlement (Digitize Vinyl).
 codesign "${SIGN_FLAGS[@]}" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --strict --deep "$APP"
-echo "Built $APP ($BUNDLE_ID $VERSION, $(lipo -archs "$APP/Contents/MacOS/MusicLibrary"), signed: $IDENTITY${EXTRA_INFO:+, iCloud: ${ICLOUD_CONTAINER:-}}$([[ "$SANDBOX" == "1" ]] && echo ", sandboxed"))"
+echo "Built $APP ($BUNDLE_ID $VERSION, $(lipo -archs "$APP/Contents/MacOS/MusicLibrary"), signed: $IDENTITY${ICLOUD_CONTAINER:+, iCloud: $ICLOUD_CONTAINER}$([[ "$SANDBOX" == "1" ]] && echo ", sandboxed"))"

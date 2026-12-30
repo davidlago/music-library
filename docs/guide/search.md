@@ -87,6 +87,8 @@ they keep the songs of the matching albums (`own:vinyl genre:jazz` lists the son
 | `bought:` | `bought:2024`, `bought:90d` (in the last 90 days) |
 | `paid:` | `paid:>20`, `paid:none` |
 | `copies:` | `copies:>1` (albums you own more than once) |
+| `chart:` | `chart:1` (has a number one), `chart:<=10`, `chart:us1`, `chart:uk<=10`, `chart:us`, `chart:any`, `chart:none`: the best places of its songs, as filed on your copy |
+| `myrating:` | `myrating:>=8` (your own rating, 1 to 10), `myrating:none` |
 | `barcode:`, `catno:` | `barcode:886976389413`, `catno:"cl 1355"` |
 
 `label:` always means the record label in the tags; label numbers are `sticker:`.
@@ -110,4 +112,5 @@ ripped:yes`. **Edit…** in its context menu changes the query. Smart playlists 
 | `own:cd ripped:no bought:2024` | CDs bought in 2024 you haven't ripped |
 | `own:none decade:80s` | Eighties albums in your files you don't own on any medium |
 | `sticker:cd100-199` | Your CDs labeled 100 to 199 |
+| `own:vinyl chart:us1` | Records with a song that reached number one in the US |
 | `time:>10m is:lossless` | Long tracks in lossless formats |

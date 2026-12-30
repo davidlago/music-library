@@ -42,6 +42,12 @@ final class AlbumInfoStore {
         infos = (try? database?.albumInfos()) ?? [:]
     }
 
+    /// Reads the cache again after an import added to it.
+    func reloadCached() { infos = (try? database?.albumInfos()) ?? infos }
+
+    /// An album was renamed: its info goes with it (as `Database.applyImportMatches` did in the cache).
+    func rename(_ old: String, to new: String) { if infos[new] == nil { infos[new] = infos[old] } }
+
     func cancel() {
         worker?.cancel()
         worker = nil
@@ -93,25 +99,40 @@ final class AlbumInfoStore {
     }
 
     private func drain(_ fetcher: InfoFetcher) async {
-        var saved = false
+        var saved = false, retry = InfoRetry()
         defer { if saved { onFetched?() } }
         while !Task.isCancelled, !queue.isEmpty {
             let next = queue.removeFirst()
             current = next.key
             remaining = queue.count + 1
             do {
-                let info = try await fetcher.fetchAlbum(title: next.title, artist: next.artist,
+                let fetched = try await fetcher.fetchAlbum(title: next.title, artist: next.artist,
                                                         releaseGroupId: next.releaseGroupId, releaseId: next.releaseId,
                                                         discogsReleaseId: next.discogsReleaseId)
                 guard !Task.isCancelled, let database else { break }
+                retry.succeeded(next.key)
+                lastError = nil
+                // An imported album keeps the track list and genres it came with when nothing better was found.
+                let info = fetched.keepingTracks(of: infos[next.key])
                 try? database.saveAlbumInfo(key: next.key, info)
                 infos[next.key] = info
                 saved = true
             } catch {
-                lastError = "Couldn't update album info: \(error.localizedDescription)"
-                queue = []
+                guard !Task.isCancelled else { return }
+                switch retry.failed(next.key, error) {
+                case .skip: lastError = "Couldn't update album info: \(error.localizedDescription)"
+                case .later(let seconds):
+                    queue.append(next)
+                    current = nil
+                    try? await Task.sleep(for: .seconds(seconds))
+                    guard !Task.isCancelled else { return }
+                case .stop:
+                    lastError = "Couldn't update album info: \(error.localizedDescription)"
+                    queue = []
+                }
             }
         }
+        guard !Task.isCancelled else { return }
         current = nil
         remaining = 0
         worker = nil

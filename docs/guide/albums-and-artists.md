@@ -65,9 +65,16 @@ An artist page has:
 ## Where the information comes from
 
 Artist and album info comes from MusicBrainz (relationships, genres, ratings, credits), Wikidata, Wikipedia
-(descriptions) and Wikimedia Commons (photos), plus Last.fm when it's connected. It's fetched the first time you open a
-page (or all at once with **Update All Now** in Settings ▸ General) and kept in your library database, so pages open
-instantly and work offline, also on the iPhone. Turn off **Download artist photos, bios, album descriptions and links
+(descriptions) and Wikimedia Commons (photos), plus Last.fm when it's connected. It's fetched in the background, the page
+you're looking at first (**Update All Now** in Settings ▸ General asks for all of it again), and kept in your library
+database, so pages open instantly and work offline, also on the iPhone.
+
+Artist pictures come from Deezer first, a few artists a second, so a new library has faces within minutes. Deezer is
+searched by name, so a picture is used only when the name is the same and no other artist of that name could be
+meant; Wikipedia's photo of the artist replaces it when there is one. If Deezer refuses to send pictures for a while,
+as it can on a VPN, the app waits and tries again. The rest is slower: MusicBrainz takes one request
+a second and turns many away at busy times, so a large collection can take hours. The app keeps trying, and carries on
+the next time you open it. Turn off **Download artist photos, bios, album descriptions and links
 automatically** in Settings ▸ General to skip it.
 
 ## Covers

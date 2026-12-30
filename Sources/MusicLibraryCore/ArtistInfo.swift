@@ -20,8 +20,10 @@ public struct ArtistInfo: Codable, Hashable, Sendable {
     public var links: [ArtistLink] = []
     /// Where the photo comes from (downloaded and cached locally by the app).
     public var imageURL: URL?
-    /// The Wikimedia Commons page of the photo, for attribution.
+    /// The Wikimedia Commons (or Deezer) page of the photo, for attribution.
     public var imageCreditURL: URL?
+    /// When Deezer was last asked for a picture (nil: never, or by a version that didn't).
+    public var pictureCheckedAt: Date?
     public var lastfmListeners: Int?
     public var lastfmPlaycount: Int?
     public var lastfmUserPlaycount: Int?
@@ -408,15 +410,26 @@ public struct InfoFetcher: Sendable {
     }
 
     /// A GET identifying the app; nil for a 404.
-    public static let download: Get = { url in
+    public static let download: Get = { try await download($0, session: .shared) }
+
+    static func download(_ url: URL, session: URLSession) async throws -> Data? {
         var request = URLRequest(url: url)
         request.setValue(AppInfo.userAgent, forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if code == 404 { return nil }
-        guard code == 200 else { throw NetworkError.http(code, url.absoluteString) }
-        return data
+        // A photo or bio missed here is only looked for again months later, so a busy moment gets two more tries.
+        for wait in [2.0, 6, nil] {
+            do {
+                let (data, response) = try await session.data(for: request)
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if code == 404 { return nil }
+                guard code == 200 else { throw NetworkError.http(code, url.absoluteString) }
+                return data
+            } catch {
+                guard let wait, InfoRetry.isPassing(error) else { throw error }
+                try await Task.sleep(for: .seconds(wait))
+            }
+        }
+        return nil
     }
 
     /// `taggedIds` are the MusicBrainz artist IDs from the artist's tracks.

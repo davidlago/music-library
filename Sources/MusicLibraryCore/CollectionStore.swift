@@ -18,7 +18,7 @@ extension Database {
         "id", "medium", "sticker", "album", "artist", "album_key", "year", "mb_release_id", "mb_release_group_id",
         "barcode", "catalog_number", "record_label", "country", "format_detail", "disc_count", "track_count",
         "purchased_on", "price", "notes", "cover_file", "digital_source", "created_at", "updated_at", "discogs_release_id",
-        "runout_sides", "media_grade", "sleeve_grade",
+        "runout_sides", "media_grade", "sleeve_grade", "notes_more", "genres", "rating", "release_date",
     ]
 
     /// The collection, created on open without a schema change (like `rip_checks`): phones on older versions read
@@ -41,6 +41,11 @@ extension Database {
         let present = try columns(of: "collection_items")
         for column in ["media_grade", "sleeve_grade"] where !present.contains(column) {
             try exec("ALTER TABLE collection_items ADD COLUMN \(column) TEXT")
+        }
+        // Added in 1.44, the same way: the user's own genres, rating and release date, and the end of long notes.
+        for (column, type) in [("notes_more", "TEXT"), ("genres", "TEXT"), ("rating", "INTEGER"), ("release_date", "TEXT")]
+        where !present.contains(column) {
+            try exec("ALTER TABLE collection_items ADD COLUMN \(column) \(type)")
         }
         // 1.36 keeps one runout per side (a JSON array). 1.35's single `runouts` text isn't carried over: it's
         // cleared once, when the new column is added, and nothing reads it any more.
@@ -121,7 +126,10 @@ extension Database {
         item.trackCount = int(15, 1...999)
         item.purchasedOn = r.string(16).flatMap(PurchaseDay.init(string:))
         item.price = AlbumPurchase.price(text: r.string(17))
-        item.notes = text(18, max: CollectionItem.maxNotes)
+        item.notes = text(18, max: CollectionItem.maxNotesColumn).map { CollectionItem.clip($0 + (r.string(27) ?? ""), CollectionItem.maxNotes) }
+        item.genres = CollectionGenres.decode(r.string(28))
+        item.rating = int(29, 1...10)
+        item.releasedOn = r.string(30).flatMap(ReleaseDate.init(string:))
         item.coverFile = r.string(19).flatMap { CollectionCovers.isFileName($0) ? $0 : nil }
         item.digitalSource = r.string(20).flatMap(DigitalSource.init(rawValue:))
         item.updatedAt = date(22)
@@ -234,6 +242,7 @@ extension Database {
         try transaction {
             let keys = try collectionKeys(id: id)
             try exec("DELETE FROM collection_items WHERE id=?", [.text(id)])
+            try saveCollectionSongs([], itemID: id)
             try projectLegacyOwnership(keys: keys)
         }
     }
@@ -354,6 +363,7 @@ extension Database {
     /// the projection. Callers make sure it has an album or an artist (`CollectionItem.isNamed`).
     func writeCollectionItem(_ item: CollectionItem) throws {
         let item = item.normalized()
+        let notes = CollectionItem.splitNotes(item.notes)
         let columns = Self.collectionColumns
         let updates = columns.dropFirst().map { "\($0)=excluded.\($0)" }.joined(separator: ",")
         try exec("""
@@ -364,9 +374,10 @@ extension Database {
             .text(item.albumKey), .int(item.year), .text(item.releaseID), .text(item.releaseGroupID), .text(item.barcode),
             .text(item.catalogNumber), .text(item.recordLabel), .text(item.country), .text(item.formatDetail),
             .int(item.discCount), .int(item.trackCount), .text(item.purchasedOn?.string), .text(AlbumPurchase.priceText(item.price)),
-            .text(item.notes), .text(item.coverFile), .text(item.digitalSource?.rawValue),
+            .text(notes.notes), .text(item.coverFile), .text(item.digitalSource?.rawValue),
             .double(item.createdAt.timeIntervalSince1970), .double(item.updatedAt.timeIntervalSince1970),
             .int(item.discogsReleaseID), .text(RunoutSides.encode(item.runouts)), .text(item.mediaGrade?.rawValue), .text(item.sleeveGrade?.rawValue),
+            .text(notes.more), .text(CollectionGenres.encode(item.genres)), .int(item.rating), .text(item.releasedOn?.string),
         ])
     }
 

@@ -101,7 +101,7 @@ extension Database {
     public func writeSyncSnapshot(to target: URL, scratch: URL, snapshotAt: Date = Date()) throws {
         try writeSnapshot(to: target, scratch: scratch, snapshotAt: snapshotAt,
                           emptying: ["catalog_items", "catalog_info", "catalog_previews", "discogs_sync", "offloaded_tracks",
-                                     "retired_plays", "retired_tracks"])
+                                     "retired_plays", "retired_tracks"], dropping: "import_lookups")
     }
 
     /// A copy for the iCloud backup: like the phone's, but keeping the Discogs links, since without them the next
@@ -111,7 +111,7 @@ extension Database {
                           emptying: ["catalog_items", "catalog_info", "catalog_previews"])
     }
 
-    private func writeSnapshot(to target: URL, scratch: URL, snapshotAt: Date, emptying tables: [String]) throws {
+    private func writeSnapshot(to target: URL, scratch: URL, snapshotAt: Date, emptying tables: [String], dropping extra: String? = nil) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let full = scratch.appendingPathComponent("snapshot-full-\(UUID().uuidString).sqlite")
@@ -120,6 +120,7 @@ extension Database {
         do {
             let copy = try Database(path: full.path)
             for table in tables { try copy.exec("DELETE FROM \(table)") }
+            if let extra { try copy.exec("DROP TABLE IF EXISTS \(extra)") }
             try copy.exec("INSERT OR REPLACE INTO library_meta(key,value) VALUES(?,?)",
                           [.text(Self.snapshotAtKey), .text(snapshotAt.formatted(.iso8601))])
             try? fm.removeItem(at: target)

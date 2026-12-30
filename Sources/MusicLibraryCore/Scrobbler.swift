@@ -107,9 +107,7 @@ public final class Scrobbler {
     }
 
     public static var defaultQueueURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("MusicLibrary/lastfm-queue.json")
+        AppCopy.supportFolder.appendingPathComponent("lastfm-queue.json")
     }
 
     public static var defaultLoveQueueURL: URL {

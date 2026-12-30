@@ -130,7 +130,8 @@ public struct LibrarySnapshot: Sendable {
         self.libraryID = db.libraryID()
         self.plays = plays
         self.playTotals = playTotals
-        let collection = MusicCollection(items: items.items, songPurchases: songPurchases, tracks: all, unreadable: items.unreadable)
+        let collection = MusicCollection(items: items.items, songPurchases: songPurchases, tracks: all, unreadable: items.unreadable,
+                                         filedSongs: (try? db.collectionSongs()) ?? [:])
         self.collection = collection
         self.labelUnreadable = collection.unreadable
         self.songPurchases = songPurchases
@@ -254,7 +255,7 @@ public struct LibrarySnapshot: Sendable {
     /// Who to credit for the photo shown ("Photo: …"); nil for the user's own images.
     public func photoCredit(_ name: String) -> (label: String, url: URL?)? {
         if let chosen = artistPhotos[Self.artistKey(name)] { return chosen.credit.map { ($0, chosen.creditURL) } }
-        return artistInfo(name)?.imageCreditURL.map { ("Wikimedia Commons", $0) }
+        return artistInfo(name)?.imageCredit
     }
 
     /// Where the library is in the app's Documents folder: `Music Library` (where sync puts it), Documents

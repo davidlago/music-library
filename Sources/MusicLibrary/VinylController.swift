@@ -101,9 +101,7 @@ final class VinylController {
     }
 
     static var folder: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("MusicLibrary/Vinyl Recordings", isDirectory: true)
+        AppCopy.supportFolder.appendingPathComponent("Vinyl Recordings", isDirectory: true)
     }
 
     var item: CollectionItem? { itemID.flatMap { model.item(id: $0) } }

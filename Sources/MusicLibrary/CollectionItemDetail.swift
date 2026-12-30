@@ -99,7 +99,8 @@ struct CollectionItemDetail: View {
             artistButton(item)
             if let meta = metaLine(item) { Text(meta).font(.callout).foregroundStyle(AppColor.muted).textSelection(.enabled) }
             if let info, let rating = info.rating { RatingView(rating: rating, votes: info.ratingVotes) }
-            if let genres = info?.genres, !genres.isEmpty {
+            let genres = CollectionGenres.merged(item.genres, info?.genres ?? [])
+            if !genres.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(genres, id: \.self) { g in
                         TagChip(g.capitalized, tint: AppColor.tag(g))
@@ -189,9 +190,9 @@ struct CollectionItemDetail: View {
     /// "1959 · 12″ Vinyl · Columbia CL 1355 · US · VG+ / VG".
     private func metaLine(_ item: CollectionItem) -> String? {
         let label = [item.recordLabel, item.catalogNumber].compactMap { $0 }.joined(separator: " ")
-        let parts = [item.year.map(String.init), item.formatDetail, label.isEmpty ? nil : label,
+        let parts = [item.releasedOn?.text ?? item.year.map(String.init), item.formatDetail, label.isEmpty ? nil : label,
                      item.country.map(LabelsCard.countryName),
-                     GradeText.pair(media: item.mediaGrade, sleeve: item.sleeveGrade)].compactMap { $0 }
+                     GradeText.pair(media: item.mediaGrade, sleeve: item.sleeveGrade), item.rating.map { "Rated \($0)/10" }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -409,7 +410,11 @@ struct CollectionItemDetail: View {
     @ViewBuilder
     private func tracks(_ item: CollectionItem, _ info: AlbumInfo?) -> some View {
         let songs = model.collection.libraryTracks(item)
-        let rows = AlbumTracklist.merge(library: songs, tracklist: info?.tracklist ?? [])
+        let filed = model.collection.filedSongs[item.id] ?? []
+        let list = info?.tracklist ?? []
+        let rows = AlbumTracklist.merge(library: songs, tracklist: list.isEmpty ? filed.map(\.entry) : list)
+        let details = CollectionSong.lineUp(filed, with: rows)
+        let unplaced = details.rest.filter { $0.chart != nil || $0.note != nil }
         let discs = Array(Set(rows.map(\.disc))).sorted()
         let missing = rows.filter { if case .missing = $0 { true } else { false } }.count
         let playable = rows.compactMap { if case .owned(let t, _) = $0 { t } else { nil } }
@@ -421,6 +426,7 @@ struct CollectionItemDetail: View {
                 if missing > 0, !playable.isEmpty {
                     Text("\(playable.count) of \(rows.count) in your digital collection").font(.callout).foregroundStyle(.secondary)
                 }
+                if item.isEditable { ChartPositionsButton(model: model, itemID: item.id) }
             }
             if rows.isEmpty {
                 Group {
@@ -450,7 +456,8 @@ struct CollectionItemDetail: View {
                             .padding(.horizontal, 14).padding(.top, disc == discs.first ? 10 : 18).padding(.bottom, 4)
                         }
                         ForEach(rows.filter { $0.disc == disc }) { row in
-                            AlbumTrackRow(row: row, albumArtist: item.artist, total: playTotal(row), showsPositions: positions) {
+                            AlbumTrackRow(row: row, albumArtist: item.artist, total: playTotal(row), showsPositions: positions,
+                                          song: details.byRow[row.id], saveSong: item.isEditable ? { model.saveSong($0, itemID: item.id) } : nil) {
                                 if case .owned(let t, _) = row, let i = playable.firstIndex(of: t) {
                                     model.player.play(queue: playable, startAt: i, source: item.album)
                                 }
@@ -465,6 +472,18 @@ struct CollectionItemDetail: View {
                     Text(playable.isEmpty ? "The release's tracks. None of them is in your digital collection yet."
                          : "Greyed-out tracks are on this release but not in your digital collection.")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                if !unplaced.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Also filed on your copy, under titles that aren't in this track list").font(.caption).foregroundStyle(.secondary)
+                        ForEach(unplaced, id: \.self) { song in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(song.title).font(.callout)
+                                SongDetailsLine(song: song)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
                 }
             }
         }

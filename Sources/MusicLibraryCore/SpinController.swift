@@ -35,9 +35,7 @@ public final class SpinController {
     }
 
     public static var defaultURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("MusicLibrary/spin.json")
+        AppCopy.supportFolder.appendingPathComponent("spin.json")
     }
 
     /// Spin This shows: Last.fm is connected and scrobbling is on.

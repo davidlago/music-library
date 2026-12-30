@@ -13,7 +13,7 @@ struct InsightsView: View {
 
     /// The raw values are saved (`@AppStorage`, `GlanceLink.insights`), so the Digital Collection pane is still "Library".
     enum Pane: String, CaseIterable, Identifiable {
-        case owned = "Owned", library = "Library", listening = "Listening"
+        case owned = "Owned", charts = "Charts", library = "Library", listening = "Listening"
         var id: String { rawValue }
         var title: String { self == .library ? "Digital Collection" : rawValue }
     }
@@ -23,7 +23,7 @@ struct InsightsView: View {
             if model.totalTracks == 0 && model.collection.items.isEmpty {
                 EmptyState("No Insights Yet", systemImage: "chart.bar.xaxis",
                                        description: Text("Add the CDs, records and downloads you own, or import some music, and this page fills in with stats about it."))
-            } else if model.totalTracks == 0 && pane != .owned {
+            } else if model.totalTracks == 0 && pane != .owned && pane != .charts {
                 EmptyState("No Music Yet", systemImage: "music.note",
                                        description: Text("Import some music, or rip one of your CDs, and this pane fills in with stats about your digital collection."))
             } else {
@@ -37,6 +37,12 @@ struct InsightsView: View {
                 case .listening:
                     if let stats = model.listening, stats.period == period || !stats.hasHistory {
                         ListeningContent(stats: stats, period: $period)
+                    } else {
+                        ProgressView("Crunching the numbers…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                case .charts:
+                    if let library = model.charts {
+                        ChartsContent(library: library)
                     } else {
                         ProgressView("Crunching the numbers…").frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -54,7 +60,7 @@ struct InsightsView: View {
             ToolbarItem(placement: .principal) {
                 Picker("Insights", selection: $pane) { ForEach(Pane.allCases) { Text($0.title).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    .help("What you own and what you paid, the music in your digital collection, or what you listen to")
+                    .help("What you own and what you paid, the hits among it, the music in your digital collection, or what you listen to")
             }
         }
         .onAppear(perform: load)
@@ -70,6 +76,7 @@ struct InsightsView: View {
         case .library: model.loadStatsIfNeeded()
         case .listening: model.loadListeningIfNeeded(period)
         case .owned: model.loadCollectionStatsIfNeeded()
+        case .charts: model.loadChartsIfNeeded()
         }
     }
 }

@@ -143,6 +143,7 @@ struct CollectionView: View {
                     labelCheckLink
                 }
             }
+            if !isDownloads { ImportLookupStatus() }
             HStack(spacing: 12) {
                 filterField
                 if !isDownloads { goTo }
@@ -402,6 +403,7 @@ struct CollectionView: View {
                 Button("Add Download…") { model.addToCollection(medium: .download) }
                 Divider()
                 Button("Add Albums You Own…") { model.collectionSheet = .addLibraryAlbums }
+                Button("Import from Music Collector…") { model.importCollection() }
             } label: {
                 Label("Add", systemImage: "plus")
             }
@@ -419,6 +421,7 @@ struct CollectionView: View {
         } actions: {
             Button("Add to Physical Collection…") { model.addToCollection() }
                 .buttonStyle(.prominent)
+            Button("Import from Music Collector…") { model.importCollection() }
             if !model.albums.isEmpty {
                 Button("Add Albums You Own from Your Digital Collection…") { model.collectionSheet = .addLibraryAlbums }
             }

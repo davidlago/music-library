@@ -36,10 +36,14 @@ enum CollectionSheet: Identifiable {
     case cover(itemID: String, request: CoverSheetRequest)
     /// Change Edition… for the item with this id: the edition picker, which replaces only its release details.
     case changeEdition(itemID: String)
+    /// Chart Positions… for the item with this id: where its songs charted.
+    case charts(itemID: String)
     /// Sync to Discogs.
     case discogsSync
     /// Spin This for the item with this id: put the CD or record on now, or scrobble a listen that's over.
     case spin(itemID: String)
+    /// Import from Music Collector….
+    case importCollection
     /// Import Files… for the item with this id: the chosen files matched to its tracks.
     case importFiles(itemID: String, urls: [URL])
 
@@ -52,7 +56,9 @@ enum CollectionSheet: Identifiable {
         case .link(let id): "link-\(id)"
         case .cover(let id, let request): "cover-\(id)-\(request.id)"
         case .changeEdition(let id): "edition-\(id)"
+        case .charts(let id): "charts-\(id)"
         case .discogsSync: "discogs"
+        case .importCollection: "import-collection"
         case .spin(let id): "spin-\(id)"
         case .importFiles(let id, _): "import-\(id)"
         }
@@ -229,10 +235,15 @@ final class AppModel {
     private(set) var collectionIndex = CollectionIndex.empty
     /// Bumped whenever `collection` is replaced.
     private(set) var collectionVersion = 0
+    /// The songs that charted, for the Charts pane of Insights; nil until it's opened.
+    private(set) var charts: ChartLibrary?
+    @ObservationIgnored private var chartLibraryVersion: Int?
     /// The Collection pane of Insights.
     private(set) var collectionStats: CollectionStats?
     @ObservationIgnored private var collectionStatsRequest: (library: Int, collection: Int, history: Int)?
     @ObservationIgnored private var collectionStatsTask: Task<Void, Never>?
+    /// The songs filed for each item (`collection_songs`), kept while the library is open; nil until they're read.
+    @ObservationIgnored private var filedSongs: [String: [CollectionSong]]?
     @ObservationIgnored private var collectionGeneration = 0
     /// Items saved (or, as nil, deleted) since the last rebuild started, so lookups right after a change see it.
     @ObservationIgnored private var unsettledItems: [String: CollectionItem?] = [:]
@@ -340,6 +351,8 @@ final class AppModel {
     @ObservationIgnored let iPhone = SyncStore()
     /// Sending the physical collection to the user's Discogs collection.
     @ObservationIgnored let discogsSync = DiscogsSyncStore()
+    /// A collection imported from Music Collector, and looking its albums up.
+    @ObservationIgnored let collectionImport = CollectionImportStore()
     /// The iCloud backup (hidden without an iCloud container).
     @ObservationIgnored let cloud = CloudBackupStore()
     /// Music offloaded from this Mac to the iCloud backup, and getting it back.
@@ -415,6 +428,7 @@ final class AppModel {
             self.historyVersion += 1
         }
         // The sample library is never synced to a phone, backed up or offloaded (exploreSampleLibrary).
+        collectionImport.model = self
         iPhone.context = { [unowned self] in self.isSampleLibrary ? nil : self.syncContext }
         iPhone.onSynced = { [unowned self] in self.buyList.reload(); self.cdShop.reloadFinds() }
         cloud.context = { [unowned self] in self.isSampleLibrary ? nil : self.database.map { (self.libraryRoot, $0) } }
@@ -448,6 +462,7 @@ final class AppModel {
         radioDJ.location = { [unowned self] in self.radioDJLocation }
         iPhone.startListening()
         artistInfo.onAutoSyncEnabled = { [unowned self] in self.syncArtistInfo() }
+        artistInfo.onDrained = { [unowned self] in self.syncAlbumInfo() }
         catalog.makeEnricher = { [unowned self] client in
             CatalogEnricher(catalog: { path in try await client.get(path, priority: .background) }, musicBrainz: self.musicBrainz, info: self.artistFetcher)
         }
@@ -535,6 +550,7 @@ final class AppModel {
             albumInfo.onFetched = { [weak self] in self?.rebuildCollection() }
             catalog.open(database: database)
             reloadLibrary()
+            collectionImport.open(isSampleLibrary ? nil : database)
             vinyl?.libraryOpened()
             exportHandedOverSettings()
             Task { await backfillAudioFormats() }
@@ -592,7 +608,7 @@ final class AppModel {
         listening = nil; listeningRequest = nil; weekListening = nil; weekListeningRequest = nil
         trackPurchases = [:]
         offload.load(nil, root: url)
-        collection = .empty; collectionIndex = .empty; collectionStats = nil; collectionStatsRequest = nil; collectionLoaded = false
+        collection = .empty; collectionIndex = .empty; charts = nil; chartLibraryVersion = nil; collectionStats = nil; collectionStatsRequest = nil; collectionLoaded = false
         buyList.stopRefreshing(); values.stop()
         buyList.reload(); values.reload(); cdShop.reloadFinds()
         unsettledItems = [:]; searchItems = []; searchLabelHits = []; collectionVersion += 1
@@ -603,6 +619,7 @@ final class AppModel {
         guard let db = database else { return }
         do {
             let previous = tracks
+            filedSongs = nil
             tracks = try db.fetchAllTracks()
             rekeyRetaggedAlbums(from: previous, to: tracks)
             albums = try db.albums()
@@ -655,7 +672,7 @@ final class AppModel {
                 }) {
                     request.read = linked
                 }
-                built = Self.buildCollection(request.read, songs: request.songs, tracks: all, infos: request.infos, index: index)
+                built = Self.buildCollection(request, tracks: all, index: index)
             }
             let current = built
             // Music DNA spans both collections: CDs and records with no digital copy add their releases' people.
@@ -705,9 +722,7 @@ final class AppModel {
     }
 
     static var playerStateURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("MusicLibrary/player-state.json")
+        AppCopy.supportFolder.appendingPathComponent("player-state.json")
     }
 
     func savePlayerState() {
@@ -817,8 +832,16 @@ final class AppModel {
     /// Fetches info for artists and albums that don't have it yet (when automatic downloads are on), including the
     /// collection's: artists and albums you own without songs in the library.
     func syncArtistInfo() {
-        guard artistInfo.autoSync, database != nil else { return }
+        // Pictures come from Deezer, so they don't wait for an import's lookups on MusicBrainz.
+        if artistInfo.autoSync, database != nil { artistInfo.syncPictures(artistNames) }
+        guard artistInfo.autoSync, database != nil, !collectionImport.isLookingUp else { return }
         artistInfo.syncMissing(artistRequests(artistNames), fetcher: artistFetcher)
+        // They share MusicBrainz's one request a second, and pictures are missed more than reviews: artists go first.
+        if artistInfo.remaining == 0 { syncAlbumInfo() }
+    }
+
+    private func syncAlbumInfo() {
+        guard artistInfo.autoSync, database != nil, !collectionImport.isLookingUp else { return }
         let keys = Set(albums.map(AlbumInfoStore.key))
         var itemRequests: [AlbumInfoStore.Request] = []
         var seen = keys
@@ -1018,6 +1041,23 @@ final class AppModel {
         return true
     }
 
+    /// Items were added or renamed in the database, not one by one: everything about the collection is read again.
+    func collectionImported() {
+        filedSongs = nil
+        albumInfo.reloadCached()
+        rebuildCollection()
+    }
+
+    /// Imported items as saved after they were looked up.
+    func importedItemsChanged(_ items: [CollectionItem]) {
+        guard !items.isEmpty else { return }
+        for item in items {
+            if let old = self.item(id: item.id)?.albumKey, old != item.albumKey { albumInfo.rename(old, to: item.albumKey) }
+            unsettledItems[item.id] = item
+        }
+        rebuildCollection()
+    }
+
     /// Removes an item from the collection (the user asked to), with its own cover file. Its album's songs stay.
     func deleteItem(id: String) {
         guard let db = database else { return }
@@ -1092,6 +1132,16 @@ final class AppModel {
     /// Sync to Discogs…
     func syncToDiscogs() { presentCollectionSheet(.discogsSync) }
 
+    /// Import from Music Collector…
+    func importCollection() { presentCollectionSheet(.importCollection) }
+
+    /// Opens Import from Music Collector… on a file (dropped on the window, or opened with the app).
+    func importCollection(from file: URL) {
+        guard !isShowingSheet else { return }
+        collectionImport.read(file)
+        importCollection()
+    }
+
     /// Restore from iCloud… (File menu, Settings ▸ iCloud).
     func restoreFromICloud() { showsCloudRestore = true }
 
@@ -1126,6 +1176,36 @@ final class AppModel {
         change(&item)
         guard item != current || jpeg != nil else { return current }
         return saveItem(item, cover: jpeg)
+    }
+
+    /// Saves where a song on an item charted and its note. `song` is the one filed for it, or a new one made from the
+    /// track list.
+    func saveSong(_ song: CollectionSong, itemID: String) {
+        guard let db = database else { return }
+        do {
+            var songs = try db.collectionSongs(itemID: itemID)
+            if let i = songs.firstIndex(where: { $0.disc == song.disc && $0.number == song.number && $0.title == song.title }) {
+                songs[i] = song
+            } else {
+                songs.append(song)
+            }
+            saveSongs(songs, itemID: itemID)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Replaces the songs filed for an item.
+    func saveSongs(_ songs: [CollectionSong], itemID: String) {
+        guard let db = database, item(id: itemID)?.isEditable == true else { return }
+        do {
+            try db.saveCollectionSongs(songs, itemID: itemID)
+            // A rebuild that hasn't read them yet will find this in the database.
+            filedSongs?[itemID] = songs.isEmpty ? nil : songs
+            rebuildCollection()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     /// Asks before removing an item (`collectionRemovalConfirmation`).
@@ -1288,6 +1368,9 @@ final class AppModel {
         var read: CollectionRead
         var songs: [Int64: TrackPurchase]
         var infos: [String: AlbumInfo]
+        /// The songs filed for each item; nil to read them in the background (thousands of albums take a moment).
+        var filed: [String: [CollectionSong]]?
+        var database: Database
         var generation: Int
         /// The changes made before the read, which the rebuilt collection includes.
         var unsettled: [String: CollectionItem?]
@@ -1297,7 +1380,8 @@ final class AppModel {
     private func startCollectionRebuild() -> CollectionRequest? {
         guard let db = database, let read = try? db.collectionItems() else { return nil }
         collectionGeneration += 1
-        return CollectionRequest(read: read, songs: trackPurchases, infos: albumInfo.infos, generation: collectionGeneration,
+        return CollectionRequest(read: read, songs: trackPurchases, infos: albumInfo.infos, filed: filedSongs, database: db,
+                                 generation: collectionGeneration,
                                  unsettled: unsettledItems)
     }
 
@@ -1308,7 +1392,7 @@ final class AppModel {
         // The library's index is reused only when it's of these tracks (not while a reload is rebuilding it).
         let index = indexIsCurrent ? self.index : nil
         Task.detached(priority: .userInitiated) {
-            let built = Self.buildCollection(request.read, songs: request.songs, tracks: all, infos: request.infos, index: index)
+            let built = Self.buildCollection(request, tracks: all, index: index)
             let graph = CollaborationGraph(tracks: all, physical: Self.physicalSongs(built.collection, infos: request.infos))
             await MainActor.run { [weak self] in
                 guard let self, request.generation == self.collectionGeneration else { return }
@@ -1324,15 +1408,16 @@ final class AppModel {
         return CollaborationGraph.physicalSongs(collection: collection, albumInfos: infos ?? [:])
     }
 
-    nonisolated private static func buildCollection(_ read: CollectionRead, songs: [Int64: TrackPurchase], tracks: [Track],
-                                                    infos: [String: AlbumInfo], index: SearchIndex?)
+    nonisolated private static func buildCollection(_ request: CollectionRequest, tracks: [Track], index: SearchIndex?)
         -> (collection: MusicCollection, index: CollectionIndex) {
-        let collection = MusicCollection(items: read.items, songPurchases: songs, tracks: tracks, unreadable: read.unreadable)
-        return (collection, CollectionIndex(collection: collection, tracks: tracks, albumInfos: infos, index: index))
+        let collection = MusicCollection(items: request.read.items, songPurchases: request.songs, tracks: tracks, unreadable: request.read.unreadable,
+                                         filedSongs: request.filed ?? (try? request.database.collectionSongs()) ?? [:])
+        return (collection, CollectionIndex(collection: collection, tracks: tracks, albumInfos: request.infos, index: index))
     }
 
     private func setCollection(_ built: (collection: MusicCollection, index: CollectionIndex), settling unsettled: [String: CollectionItem?]) {
         collection = built.collection
+        filedSongs = built.collection.filedSongs
         collectionIndex = built.index
         collectionVersion += 1
         for (id, change) in unsettled where unsettledItems[id] == change { unsettledItems.removeValue(forKey: id) }
@@ -1344,7 +1429,8 @@ final class AppModel {
         if !appliedDefaultSidebar {
             appliedDefaultSidebar = true
             if !sidebarChosen, searchText.isEmpty, navigationPath.isEmpty {
-                sidebar = .listenNow
+                // With CDs and records but no music yet, there's nothing to listen to: the shelf is what's there.
+                sidebar = tracks.isEmpty && !collection.items.isEmpty ? .collection(.all) : .listenNow
             }
         }
         if !collectionLoaded {
@@ -1420,6 +1506,20 @@ final class AppModel {
         }
     }
 
+    /// Gathers the songs that charted for the Charts pane, in the background, unless the collection is unchanged.
+    func loadChartsIfNeeded() {
+        guard chartLibraryVersion != collectionVersion else { return }
+        let version = collectionVersion, current = collection, infos = albumInfo.infos
+        chartLibraryVersion = version
+        Task.detached(priority: .userInitiated) {
+            let library = ChartLibrary(collection: current, albumInfos: infos)
+            await MainActor.run { [weak self] in
+                guard let self, self.chartLibraryVersion == version else { return }
+                self.charts = library
+            }
+        }
+    }
+
     // MARK: Song purchases
 
     /// Records what you paid for a song (with nil, forgets it).
@@ -1452,6 +1552,15 @@ final class AppModel {
 
     func refreshArtistInfo(_ names: [String]) {
         artistInfo.refresh(artistRequests(names), fetcher: artistFetcher)
+    }
+
+    /// Every artist in both collections.
+    func refreshAllArtistInfo() { refreshArtistInfo(artistNames) }
+
+    /// Fetches info for an artist being viewed, if it isn't cached (and downloads are on).
+    func ensureArtistInfo(_ name: String) {
+        guard artistInfo.autoSync, database != nil else { return }
+        artistInfo.ensure(artistRequests([name])[0], fetcher: artistFetcher)
     }
 
     // MARK: Music DNA
@@ -2084,6 +2193,11 @@ final class AppModel {
     }
 
     func importURLs(_ urls: [URL]) {
+        // A Music Collector database is a collection to import, not music.
+        if let file = urls.first(where: { $0.pathExtension.lowercased() == "muc" }) {
+            importCollection(from: file)
+            return
+        }
         importer.enqueue(urls)
         sidebar = .importQueue
     }

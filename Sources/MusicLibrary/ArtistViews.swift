@@ -161,19 +161,25 @@ struct SyncStatus: View {
 
     var body: some View {
         let store = model.artistInfo
-        if store.isSyncing {
+        if store.picturesRemaining > 0 {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Updating artist info · \(store.remaining) left").font(.caption).foregroundStyle(.secondary)
-                Button("Stop") { store.cancel() }.controlSize(.small)
+                Text("Finding artist pictures · \(store.picturesRemaining) left").font(.caption).foregroundStyle(.secondary)
+                Button("Stop") { store.cancelPictures() }.controlSize(.small)
+            }
+        } else if store.isSyncing {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(store.isWaiting ? "MusicBrainz is busy, trying again shortly · \(store.remaining) left" : "Updating artist info · \(store.remaining) left").font(.caption).foregroundStyle(.secondary)
+                Button("Stop") { store.cancel(); store.onDrained?() }.controlSize(.small)
             }
         } else if let error = store.lastError {
             Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).lineLimit(1)
                 .help(error)
         } else if showsUpdateButton {
-            Button("Update All Artist Info") { model.refreshArtistInfo(model.artists.map(\.name)) }
+            Button("Update All Artist Info") { model.refreshAllArtistInfo() }
                 .controlSize(.small)
-                .help("Download photos, bios and links from MusicBrainz, Wikipedia and Wikimedia Commons")
+                .help("Download photos, bios and links from Deezer, MusicBrainz, Wikipedia and Wikimedia Commons")
         }
     }
 }
@@ -248,7 +254,10 @@ struct ArtistDetail: View {
             }
         }
         .sheet(item: $photoSheet) { ArtistPhotoSheet(name: artistName, request: $0) }
-        .onAppear(perform: load)
+        .onAppear {
+            load()
+            model.ensureArtistInfo(artistName)
+        }
         .onChange(of: model.libraryVersion) {
             load()
             // All of the artist's songs were removed from the library, and nothing by them is in the collection.
@@ -314,14 +323,18 @@ struct ArtistDetail: View {
                             }
                         }
                     }
-                } else if model.artistInfo.isFetching(artistName) {
+                }
+                if info?.isPictureOnly ?? true, model.artistInfo.isFetching(artistName) {
                     Label("Looking up artist info…", systemImage: "arrow.down.circle").font(.callout).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 10) {
+                    // Only these need songs: an artist you own just on CD or vinyl still has Music DNA.
                     Button { play(tracks, at: 0) } label: { Label("Play", systemImage: "play.fill").frame(minWidth: 70) }
                         .buttonStyle(.prominent)
+                        .disabled(tracks.isEmpty)
                     Button { play(tracks.shuffled(), at: 0) } label: { Label("Shuffle", systemImage: "shuffle") }
                         .buttonStyle(.outline)
+                        .disabled(tracks.isEmpty)
                     if model.collaborations.person(named: artistName) != nil {
                         Button { model.showMusicDNA(artistName) } label: {
                             Label("Music DNA", systemImage: "point.3.connected.trianglepath.dotted")
@@ -334,9 +347,9 @@ struct ArtistDetail: View {
                     } label: { Image(systemName: "ellipsis") }
                         .menuStyle(.button).buttonStyle(.outline).menuIndicator(.hidden).fixedSize()
                         .help("Play Next or Add to Queue")
+                        .disabled(tracks.isEmpty)
                 }
                 .controlSize(.large)
-                .disabled(tracks.isEmpty)
                 .padding(.top, 6)
             }
             Spacer(minLength: 0)

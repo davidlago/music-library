@@ -341,6 +341,14 @@ public struct CollectionItem: Identifiable, Hashable, Sendable {
     /// record's A, B, C…, a CD's one per disc; blank sides are empty, none at the end): what tells this copy's pressing
     /// apart. CDs and records only.
     public var runouts: [String] = []
+    /// The user's own genres, shown before the album info's.
+    public var genres: [String] = []
+    /// The user's own rating, 1…10.
+    public var rating: Int? {
+        didSet { if let r = rating, !(1...10).contains(r) { rating = nil } }
+    }
+    /// When this release came out, when more than its `year` is known.
+    public var releasedOn: ReleaseDate?
     /// The disc's or record's condition (a media grade only). CDs and records only.
     public var mediaGrade: CollectionGrade?
     /// The sleeve's, case's or cover's condition. CDs and records only.
@@ -403,7 +411,20 @@ public struct CollectionItem: Identifiable, Hashable, Sendable {
     }
 
     /// The longest album or artist, record label (and the other release fields) and notes `collection_items` reads.
-    static let maxTitle = 1000, maxField = 200, maxNotes = 10_000
+    static let maxTitle = 1000, maxField = 200, maxNotes = 100_000
+    /// Versions before 1.44 read `notes` only up to this long, and would save a longer one as none: the rest goes in
+    /// `notes_more`, which they leave alone.
+    static let maxNotesColumn = 10_000
+
+    /// The notes as saved in the two columns. The first never ends in a space or line break, which reading trims.
+    static func splitNotes(_ notes: String?) -> (notes: String?, more: String?) {
+        guard let notes, let end = notes.index(notes.startIndex, offsetBy: maxNotesColumn, limitedBy: notes.endIndex), end < notes.endIndex else {
+            return (notes, nil)
+        }
+        var cut = end
+        while cut > notes.startIndex, notes[notes.index(before: cut)].isWhitespace { cut = notes.index(before: cut) }
+        return (String(notes[..<cut]), String(notes[cut...]))
+    }
 
     /// The item as `collection_items` reads it back: text trimmed and clipped to the lengths read (empty fields nil),
     /// and values out of range dropped. Saving goes through it, so nothing written reads back blank or unreadable.
@@ -425,6 +446,9 @@ public struct CollectionItem: Identifiable, Hashable, Sendable {
         item.discCount = discCount.flatMap { (1...99).contains($0) ? $0 : nil }
         item.trackCount = trackCount.flatMap { (1...999).contains($0) ? $0 : nil }
         item.notes = field(notes, Self.maxNotes)
+        item.genres = CollectionGenres.normalized(genres)
+        // Another edition's year was picked since: the date was the old one's.
+        if let year = item.year, let date = releasedOn, date.year != year { item.releasedOn = nil }
         if medium.isPhysical {
             item.runouts = RunoutSides.normalized(runouts)
             item.mediaGrade = mediaGrade.flatMap { $0.isMediaGrade ? $0 : nil }
@@ -567,10 +591,14 @@ public struct MusicCollection: Sendable {
     private let byKey: [String: [CollectionItem]]
     private let bySticker: [Sticker: [CollectionItem]]
     private let tracksByKey: [String: [Track]]
+    /// The songs the user filed for each item, by item id (`collection_songs`).
+    public let filedSongs: [String: [CollectionSong]]
     /// For a derived download, how many of the album's songs were bought.
     private let songsBought: [String: Int]
 
-    public init(items stored: [CollectionItem], songPurchases: [Int64: TrackPurchase], tracks: [Track], unreadable: Int = 0) {
+    public init(items stored: [CollectionItem], songPurchases: [Int64: TrackPurchase], tracks: [Track], unreadable: Int = 0,
+                filedSongs: [String: [CollectionSong]] = [:]) {
+        self.filedSongs = filedSongs
         var tracksByKey: [String: [Track]] = [:]
         for t in tracks { tracksByKey[SearchIndex.albumKey(album: t.album, artist: t.effectiveAlbumArtist), default: []].append(t) }
         for (k, list) in tracksByKey { tracksByKey[k] = list.sorted(by: LibrarySnapshot.albumOrder) }

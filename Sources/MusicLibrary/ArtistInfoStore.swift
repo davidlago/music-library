@@ -30,10 +30,18 @@ final class ArtistInfoStore {
     private(set) var current: String?
     private(set) var remaining = 0
     private(set) var lastError: String?
+    /// Paused after failed requests, to try again shortly.
+    private(set) var isWaiting = false
 
     @ObservationIgnored var onAutoSyncEnabled: (() -> Void)?
+    /// Called when the queue has run out (or was given up on).
+    @ObservationIgnored var onDrained: (() -> Void)?
     @ObservationIgnored private var queue: [(name: String, ids: [String])] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
+    /// Artists still to get a picture from Deezer. It doesn't wait for the info, which can take MusicBrainz hours.
+    private(set) var picturesRemaining = 0
+    @ObservationIgnored private var pictureQueue: [String] = []
+    @ObservationIgnored private var pictureWorker: Task<Void, Never>?
     @ObservationIgnored private var database: Database?
     @ObservationIgnored private var root: URL?
     @ObservationIgnored private let images = NSCache<NSString, NSImage>()
@@ -45,7 +53,7 @@ final class ArtistInfoStore {
 
     static func key(_ name: String) -> String { name.lowercased() }
 
-    var isSyncing: Bool { current != nil }
+    var isSyncing: Bool { current != nil || isWaiting }
 
     func info(for name: String) -> ArtistInfo? { infos[Self.key(name)] }
 
@@ -66,7 +74,7 @@ final class ArtistInfoStore {
         if let chosen = chosenPhotos[Self.key(name)] {
             return chosen.credit.map { ($0, chosen.creditURL) }
         }
-        return info(for: name)?.imageCreditURL.map { ("Wikimedia Commons", $0) }
+        return info(for: name)?.imageCredit
     }
 
     func imageURL(for name: String) -> URL? {
@@ -88,11 +96,8 @@ final class ArtistInfoStore {
     // MARK: Library
 
     func open(database: Database?, root: URL) {
-        worker?.cancel()
-        worker = nil
-        queue = []
-        current = nil
-        remaining = 0
+        cancel()
+        cancelPictures()
         self.database = database
         self.root = root
         images.removeAllObjects()
@@ -147,12 +152,24 @@ final class ArtistInfoStore {
 
     /// Queues artists without (fresh) info.
     func syncMissing(_ artists: [(name: String, ids: [String])], fetcher: InfoFetcher) {
+        syncPictures(artists.map(\.name))
         enqueue(artists.filter { !$0.name.isEmpty && needsSync($0.name) }, fetcher: fetcher)
     }
 
-    /// Queues artists regardless of what's cached.
+    /// Queues artists regardless of what's cached, those without info first.
     func refresh(_ artists: [(name: String, ids: [String])], fetcher: InfoFetcher) {
-        enqueue(artists.filter { !$0.name.isEmpty }, fetcher: fetcher)
+        let named = artists.filter { !$0.name.isEmpty }
+        syncPictures(named.map(\.name), again: true)
+        enqueue(named.filter { needsSync($0.name) } + named.filter { !needsSync($0.name) }, fetcher: fetcher)
+    }
+
+    /// Fetches an artist the user is looking at next, ahead of the queue, if it isn't cached.
+    func ensure(_ artist: (name: String, ids: [String]), fetcher: InfoFetcher) {
+        syncPictures([artist.name], first: true)
+        guard !artist.name.isEmpty, needsSync(artist.name), current != Self.key(artist.name) else { return }
+        queue.removeAll { Self.key($0.name) == Self.key(artist.name) }
+        queue.insert(artist, at: 0)
+        start(fetcher)
     }
 
     func cancel() {
@@ -160,11 +177,112 @@ final class ArtistInfoStore {
         worker = nil
         queue = []
         current = nil
+        isWaiting = false
         remaining = 0
     }
 
+    // MARK: Pictures
+
+    /// Queues artists with no picture, unless Deezer had none lately (`again` asks anyway).
+    func syncPictures(_ names: [String], again: Bool = false, first: Bool = false) {
+        var queued = first ? [] : Set(pictureQueue.map(Self.key))
+        let new = names.filter { name in
+            ArtistPhotoParser.isArtistName(name) && imageFile(for: name) == nil
+                && (again || info(for: name)?.needsPictureCheck() ?? true) && queued.insert(Self.key(name)).inserted
+        }
+        guard !new.isEmpty else { return }
+        if first { pictureQueue.removeAll { queued.contains(Self.key($0)) } }
+        pictureQueue = first ? new + pictureQueue : pictureQueue + new
+        picturesRemaining = pictureQueue.count
+        guard pictureWorker == nil else { return }
+        pictureWorker = Task { [weak self] in await self?.drainPictures() }
+    }
+
+    func cancelPictures() {
+        pictureWorker?.cancel()
+        pictureWorker = nil
+        pictureQueue = []
+        picturesRemaining = 0
+    }
+
+    /// Four at a time: well under Deezer's 50 requests in 5 seconds.
+    private func drainPictures() async {
+        var finder = ArtistPhotoFinder.reconnecting()
+        var retry = InfoRetry()
+        var refusals = PictureRefusals()
+        while !Task.isCancelled, !pictureQueue.isEmpty {
+            let asking = finder
+            let batch = Array(pictureQueue.prefix(4))
+            pictureQueue.removeFirst(batch.count)
+            let results = await withTaskGroup(of: (String, Result<ArtistPhotoFinder.Picture?, any Error>).self) { group in
+                for name in batch {
+                    group.addTask {
+                        do { return (name, .success(try await asking.picture(named: name))) } catch { return (name, .failure(error)) }
+                    }
+                }
+                var all: [(String, Result<ArtistPhotoFinder.Picture?, any Error>)] = []
+                for await r in group { all.append(r) }
+                return all
+            }
+            guard !Task.isCancelled else { return }
+            var pause: TimeInterval = 0
+            var refused: [String] = []
+            for (name, result) in results {
+                switch result {
+                case .success(let picture):
+                    retry.succeeded(Self.key(name))
+                    if picture != nil { refusals.gotPicture() }
+                    savePicture(picture, for: name)
+                case .failure(is ArtistPhotoFinder.PictureRefused):
+                    refused.append(name)
+                case .failure(let error):
+                    switch retry.failed(Self.key(name), error) {
+                    case .skip: break
+                    case .later(let seconds): pictureQueue.append(name); pause = max(pause, seconds)
+                    case .stop: pictureQueue = []
+                    }
+                }
+            }
+            if !refused.isEmpty {
+                if let wait = refusals.refused() {
+                    pictureQueue = refused + pictureQueue
+                    pause = max(pause, wait)
+                    finder = .reconnecting()
+                } else { pictureQueue = [] }
+            }
+            picturesRemaining = pictureQueue.count
+            if pause > 0, !pictureQueue.isEmpty { try? await Task.sleep(for: .seconds(pause)) }
+        }
+        guard !Task.isCancelled else { return }
+        pictureWorker = nil
+    }
+
+    /// Saves a picture found by name, or that there was none. Info fetched meanwhile may have brought its own.
+    private func savePicture(_ picture: ArtistPhotoFinder.Picture?, for name: String) {
+        let key = Self.key(name)
+        guard let database, imageFile(for: name) == nil else { return }
+        var info = infos[key] ?? .pictureOnly(name: name)
+        info.pictureCheckedAt = Date()
+        var file: String?
+        if let picture, NSImage(data: picture.data) != nil {
+            guard let saved = try? saveImage(picture.data, for: name, source: "deezer") else { return }
+            file = saved
+            info.imageURL = picture.imageURL
+            info.imageCreditURL = picture.pageURL
+        }
+        guard (try? database.saveArtistInfo(key: key, info, imageFile: file)) != nil else { return }
+        infos[key] = info
+        if let file { imageFiles[key] = file }
+    }
+
     private func enqueue(_ artists: [(name: String, ids: [String])], fetcher: InfoFetcher) {
-        for a in artists where !isFetching(a.name) { queue.append(a) }
+        var queued = Set(queue.map { Self.key($0.name) })
+        if let current { queued.insert(current) }
+        for a in artists where queued.insert(Self.key(a.name)).inserted { queue.append(a) }
+        start(fetcher)
+    }
+
+    private func start(_ fetcher: InfoFetcher) {
         remaining = queue.count + (current == nil ? 0 : 1)
         guard worker == nil, !queue.isEmpty else { return }
         lastError = nil
@@ -174,6 +292,7 @@ final class ArtistInfoStore {
     }
 
     private func drain(_ fetcher: InfoFetcher) async {
+        var retry = InfoRetry()
         while !Task.isCancelled, !queue.isEmpty {
             let next = queue.removeFirst()
             current = Self.key(next.name)
@@ -187,27 +306,48 @@ final class ArtistInfoStore {
                     info.imageURL = nil
                 }
                 guard !Task.isCancelled, let database else { break }
-                try? database.saveArtistInfo(key: Self.key(next.name), info, imageFile: file ?? imageFiles[Self.key(next.name)])
-                infos[Self.key(next.name)] = info
+                retry.succeeded(Self.key(next.name))
+                lastError = nil
+                let key = Self.key(next.name), old = imageFiles[key]
+                info = info.keepingPicture(of: infos[key])
+                try? database.saveArtistInfo(key: key, info, imageFile: file ?? old)
+                infos[key] = info
                 if let file {
                     images.removeAllObjects()
-                    imageFiles[Self.key(next.name)] = file
+                    imageFiles[key] = file
+                    // Wikipedia's photo is of the artist MusicBrainz identified, so it replaces one found by name.
+                    if let old, old != file, ArtistPhotoChoice.isSafeFileName(old), old != chosenPhotos[key]?.file { removeImageFile(old) }
                 }
             } catch {
-                // Offline or a service is down: stop here and try again on the next sync.
-                lastError = "Couldn't update artist info: \(error.localizedDescription)"
-                queue = []
+                guard !Task.isCancelled else { return }
+                switch retry.failed(Self.key(next.name), error) {
+                case .skip: break
+                case .later(let seconds):
+                    queue.append(next)
+                    current = nil
+                    isWaiting = true
+                    try? await Task.sleep(for: .seconds(seconds))
+                    guard !Task.isCancelled else { return }
+                    isWaiting = false
+                case .stop:
+                    lastError = "Couldn't update artist info: MusicBrainz isn't answering. It's tried again when you next open the app."
+                    queue = []
+                }
             }
         }
+        // `cancel` has already cleared up, and a new queue may be running.
+        guard !Task.isCancelled else { return }
         current = nil
         remaining = 0
         worker = nil
+        onDrained?()
     }
 
-    private func saveImage(_ data: Data, for name: String) throws -> String {
+    /// A picture from another source gets a name of its own, so views showing the one before reload.
+    private func saveImage(_ data: Data, for name: String, source: String? = nil) throws -> String {
         guard let dir = imageDirectory else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let file = "\(Self.fileStem(name)).jpg"
+        let file = "\(Self.fileStem(name))\(source.map { "-" + $0 } ?? "").jpg"
         try data.write(to: dir.appendingPathComponent(file), options: .atomic)
         return file
     }

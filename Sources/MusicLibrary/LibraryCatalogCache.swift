@@ -8,8 +8,8 @@ import MusicLibraryCore
 struct LibraryCatalogCache: Sendable {
     let directory: URL
 
-    static let shared = LibraryCatalogCache(directory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MusicLibrary/Catalog", isDirectory: true))
+    static let shared = LibraryCatalogCache(directory: AppCopy.cachesFolder
+        .appendingPathComponent("Catalog", isDirectory: true))
 
     /// A results page as cached, with when it was fetched.
     struct Page: Codable {

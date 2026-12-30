@@ -440,6 +440,10 @@ struct AlbumDetail: View {
 
     private func trackList(_ info: AlbumInfo?) -> some View {
         let rows = AlbumTracklist.merge(library: tracks, tracklist: info?.tracklist ?? [])
+        // The copy whose songs have something filed, else the first that can take it.
+        let copies = model.collection.copies(albumKey: SearchIndex.albumKey(album: album.album, artist: album.artist)).filter(\.isEditable)
+        let copy = copies.first { model.collection.filedSongs[$0.id] != nil } ?? copies.first
+        let filed = CollectionSong.lineUp(copy.flatMap { model.collection.filedSongs[$0.id] } ?? [], with: rows).byRow
         let discs = Array(Set(rows.map(\.disc))).sorted()
         let missing = rows.filter { if case .missing = $0 { true } else { false } }.count
         let playable = rows.compactMap { if case .owned(let t, _) = $0 { t } else { nil } }
@@ -450,6 +454,7 @@ struct AlbumDetail: View {
                 if missing > 0 {
                     Text("\(playable.count) of \(rows.count) in your digital collection").font(.callout).foregroundStyle(.secondary)
                 }
+                if let copy { ChartPositionsButton(model: model, itemID: copy.id) }
             }
             VStack(spacing: 0) {
                 ForEach(discs, id: \.self) { disc in
@@ -462,7 +467,8 @@ struct AlbumDetail: View {
                         .padding(.horizontal, 14).padding(.top, disc == discs.first ? 10 : 18).padding(.bottom, 4)
                     }
                     ForEach(rows.filter { $0.disc == disc }) { row in
-                        AlbumTrackRow(row: row, albumArtist: album.artist, total: playTotal(row)) {
+                        AlbumTrackRow(row: row, albumArtist: album.artist, total: playTotal(row), song: filed[row.id],
+                                      saveSong: copy.map { c in { model.saveSong($0, itemID: c.id) } }) {
                             if case .owned(let t, _) = row, let i = playable.firstIndex(of: t) { play(playable, at: i) }
                         }
                     }
@@ -495,14 +501,29 @@ struct AlbumTrackRow: View {
     let total: PlayTotal?
     /// A record's side and track ("A1", "B2") where the release prints them, instead of the track number.
     var showsPositions = false
+    /// What's filed about the song on your copy: its chart positions and note.
+    var song: CollectionSong?
+    /// Saves a change to it; nil when there's no copy to keep it on.
+    var saveSong: ((CollectionSong) -> Void)?
     let play: () -> Void
     @State private var hovering = false
+    @State private var editing = false
 
     var body: some View {
-        switch row {
-        case .owned(let track, let entry): owned(track, entry)
-        case .missing(let entry): missing(entry)
+        Group {
+            switch row {
+            case .owned(let track, let entry): owned(track, entry)
+            case .missing(let entry): missing(entry)
+            }
         }
+        .popover(isPresented: $editing) {
+            if let saveSong { SongDetailsEditor(song: song ?? CollectionSong(row: row), save: saveSong) }
+        }
+    }
+
+    @ViewBuilder
+    private var editButton: some View {
+        if saveSong != nil { Button("Chart Positions and Note…") { editing = true } }
     }
 
     private func owned(_ track: Track, _ entry: TracklistEntry?) -> some View {
@@ -522,6 +543,7 @@ struct AlbumTrackRow: View {
                 if !track.artist.isEmpty, ArtistInfoStore.key(track.artist) != ArtistInfoStore.key(albumArtist) {
                     PersonLinks(names: CollaborationGraph.splitArtists(track.artist)) { model.showMusicDNA($0) }.font(.caption)
                 }
+                if let song { SongDetailsLine(song: song) }
             }
             Spacer()
             ICloudMark(placement: model.offload.placement([track]))
@@ -547,6 +569,7 @@ struct AlbumTrackRow: View {
                 Button("New Playlist…") { model.createPlaylist(adding: [track.id]) }
             }
             AddToExportListButton(tracks: [track])
+            editButton
             Divider()
             Button("Show in Finder") { model.showInFinder([track]) }
             RemoveFromLibraryButton(tracks: [track])
@@ -556,16 +579,23 @@ struct AlbumTrackRow: View {
 
     private func missing(_ entry: TracklistEntry) -> some View {
         HStack(spacing: 12) {
-            Text(showsPositions ? entry.displayPosition : String(entry.number)).monospacedDigit().frame(width: 24)
-            Text(entry.title).lineLimit(1)
+            Text(showsPositions ? entry.displayPosition : String(entry.number)).monospacedDigit().frame(width: 24).opacity(0.6)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.title).lineLimit(1).opacity(0.6)
+                if let song { SongDetailsLine(song: song) }
+            }
             Spacer()
-            Text("Not in digital collection").font(.caption2)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Capsule().strokeBorder(AppColor.separator, lineWidth: 0.5))
-            Text(entry.duration.map(formatTime) ?? "").monospacedDigit().frame(width: 46, alignment: .trailing)
+            Group {
+                Text("Not in digital collection").font(.caption2)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().strokeBorder(AppColor.separator, lineWidth: 0.5))
+                Text(entry.duration.map(formatTime) ?? "").monospacedDigit().frame(width: 46, alignment: .trailing)
+            }
+            .opacity(0.6)
         }
         .foregroundStyle(.secondary)
-        .opacity(0.6)
         .padding(.horizontal, 14).padding(.vertical, 7)
+        .contentShape(Rectangle())
+        .contextMenu { editButton }
     }
 }

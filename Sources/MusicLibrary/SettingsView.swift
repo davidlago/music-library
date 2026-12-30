@@ -70,10 +70,10 @@ struct GeneralSettings: View {
             Section {
                 Toggle("Download artist photos, bios, album descriptions and links automatically", isOn: Binding(
                     get: { model.artistInfo.autoSync }, set: { model.artistInfo.autoSync = $0 }))
-                Text("From MusicBrainz, Wikipedia and Wikimedia Commons (and Last.fm when it's connected). Photos are saved in the Artist Images folder of your library folder.")
+                Text("From Deezer, MusicBrainz, Wikipedia and Wikimedia Commons (and Last.fm when it's connected). Photos are saved in the Artist Images folder of your library folder.")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
-                    Button("Update All Now") { model.refreshArtistInfo(model.artists.map(\.name)) }
+                    Button("Update All Now") { model.refreshAllArtistInfo() }
                         .disabled(model.artistInfo.isSyncing)
                     SyncStatus(showsUpdateButton: false)
                 }

@@ -1,8 +1,8 @@
 # Insights
 
-**Insights** (Explore) has three panes: **Owned** (everything you own), **Digital Collection** (your music files) and
-**Listening** (what you play). Everything in them is clickable: a count opens the Shelf, Downloads or a search filtered
-to it, and a row opens its album, artist or item. The same panes are on the iPhone.
+**Insights** (Explore) has four panes: **Owned** (everything you own), **Charts** (the hits among it), **Digital
+Collection** (your music files) and **Listening** (what you play). Everything in them is clickable: a count opens the Shelf, Downloads or a search filtered
+to it, and a row opens its album, artist or item. The iPhone has all of them but Charts.
 
 ## Owned
 
@@ -30,6 +30,30 @@ Your CDs, records and downloads.
 The iPhone shows the same cards, one under the other.
 
 Prices are in your Mac's currency. Plays count once per album, whichever copy they came from.
+
+## Charts
+
+The songs on your CDs, records and downloads that charted, from the
+[chart positions](physical-collection.md#chart-positions) filed on your copies (Mac). A song counts once, at its best place, however many of your
+albums it's on.
+
+The filters at the top apply to everything on the page, together: how high a song got (**Top 40**, **Top 10**, **#1**),
+which chart, a decade or year, CDs or vinyl, and genre. Clicking a year, decade, artist, genre or chart below filters to
+it too; **Reset** clears them all. With a chart, a place and a year chosen, a song has to have reached that place on that
+chart in that year.
+
+- **Totals**: charted songs, number ones, Top 10s, Top 40s, and the albums and artists they're from.
+- **Hits Through the Years**, by year or decade, split by how high they got. Each song is in the year of its best place;
+  click a column for every song that charted that year.
+- **Artists**, **Albums**, **Decades**, **Genres** and **Charts**, by hits, Top 10s or number ones.
+- **US vs UK**: which songs did better on each side, and those each country liked much more than the other.
+- **How High They Got**: songs per stretch of the chart, from #1 down.
+- **The Songs**: all of them, to search by song, artist or album and sort by place, year, title or artist. Click one to
+  open its album; right-click it for every album it's on.
+- **Fun Facts**: the oldest and newest hit, the longest chart career, the album with most number ones and more.
+
+At the bottom are a link to the albums without chart positions, and songs dated before there were charts (1875 typed for
+1975, say), to check.
 
 ## Digital Collection
 

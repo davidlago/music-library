@@ -12,7 +12,7 @@ import Security
 /// reads it without asking; an item left in the login keychain is moved there the first time it's read (that read is
 /// the last time macOS asks). Builds without an App ID (ad-hoc, `local.musiclibrary`) keep to the login keychain.
 public struct KeychainStore: Sendable {
-    public static let app = KeychainStore(service: "local.musiclibrary")
+    public static let app = KeychainStore(service: AppCopy.keychainService(AppCopy.name))
 
     public let service: String
     /// The account of the item holding every secret.

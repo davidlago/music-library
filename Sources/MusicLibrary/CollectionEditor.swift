@@ -77,6 +77,22 @@ struct CollectionItemEditor: View {
                 }
                 .frame(maxWidth: 360)
             }
+            GridRow {
+                Text("My rating").foregroundStyle(.secondary)
+                Picker("My rating", selection: binding(\.rating)) {
+                    Text("None").tag(Int?.none)
+                    ForEach((1...10).reversed(), id: \.self) { Text("\($0) of 10").tag(Optional($0)) }
+                }
+                .labelsHidden().fixedSize()
+            }
+            GridRow {
+                Text("Genres").foregroundStyle(.secondary)
+                CommitTextField(title: "Genres", value: item.genres.isEmpty ? nil : item.genres.joined(separator: ", "), prompt: "Your own, separated by commas",
+                                width: 240) { v in
+                    model.changeItem(id: item.id) { $0.genres = CollectionGenres.parse(v ?? "") }
+                }
+                .help("Shown before the ones found on the internet, which never replace them")
+            }
             if item.medium.isPhysical {
                 CopyGradeRows(medium: item.medium, media: binding(\.mediaGrade), sleeve: binding(\.sleeveGrade))
                 GridRow(alignment: .firstTextBaseline) {
@@ -85,6 +101,15 @@ struct CollectionItemEditor: View {
                 }
             }
             Divider().gridCellUnsizedAxes(.horizontal)
+            GridRow {
+                Text("Released").foregroundStyle(.secondary)
+                CommitTextField(title: "Released", value: item.releasedOn?.string ?? item.year.map(String.init), prompt: "1994 or 1994-09-20", width: 240) { v in
+                    guard let v else { model.changeItem(id: item.id) { $0.releasedOn = nil; $0.year = nil }; return }
+                    guard let date = ReleaseDate(string: v) else { NSSound.beep(); return }
+                    model.changeItem(id: item.id) { $0.year = date.year; $0.releasedOn = date.month == nil ? nil : date }
+                }
+                .help("When this edition came out: a year, a month (1994-09) or a day (1994-09-20)")
+            }
             textRow("Record label", \.recordLabel, prompt: "Columbia")
             textRow("Cat. No.", \.catalogNumber, prompt: "CL 1355")
             textRow("Barcode", \.barcode, prompt: "Digits only", help: "6 to 20 digits, from under the barcode")
@@ -224,14 +249,18 @@ struct CollectionItemEditor: View {
     }
 
     private var readOnlyDetails: some View {
-        let rows: [(String, String)] = [
+        let own: [(String, String?)] = [
+            ("My rating", item.rating.map { "\($0) of 10" }), ("Genres", item.genres.isEmpty ? nil : item.genres.joined(separator: ", ")),
+        ]
+        let fields: [(String, String?)] = [
             ("Medium", item.formatDetail ?? item.medium.name),
             ("Label", item.sticker?.text), ("Bought", item.purchasedOn.map { $0.date().formatted(date: .long, time: .omitted) }),
             ("Paid", item.price.map { formatMoney($0) }), ("Record label", item.recordLabel), ("Cat. No.", item.catalogNumber),
             ("Barcode", item.barcode), ("Country", item.country),
             ("Condition", GradeText.pair(media: item.mediaGrade, sleeve: item.sleeveGrade)), ("Runouts", item.runoutSummary),
             ("Notes", item.notes),
-        ].compactMap { k, v in v.map { (k, $0) } }
+        ]
+        let rows: [(String, String)] = (fields + own).compactMap { k, v in v.map { (k, $0) } }
         return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
             ForEach(rows, id: \.0) { k, v in
                 GridRow {

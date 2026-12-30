@@ -27,6 +27,8 @@ let package = Package(
         .executableTarget(name: "MusicLibrary", dependencies: ["MusicLibraryCore", "MusicLibraryUI"]),
         // Makes the iPhone app's sample library (scripts/make-sample-library.sh).
         .executableTarget(name: "SampleLibraryMaker", dependencies: ["MusicLibraryCore"]),
+        // Imports a Music Collector file into a library folder from the command line, apart from the app's own library.
+        .executableTarget(name: "CollectionImporter", dependencies: ["MusicLibraryCore"]),
         .testTarget(
             name: "MusicLibraryCoreTests",
             dependencies: ["MusicLibraryCore", "MusicLibraryGlance"],

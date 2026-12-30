@@ -63,6 +63,12 @@ public struct CollectionSearchQuery: Equatable, Sendable {
             case catalogNumber(String)
             /// Part of one side's runout, lowercased letters and digits only ("xsm47326").
             case runout(String)
+            /// A song that charted: on one chart ("us", "uk") or any, with its best place in `range` (any when nil).
+            case chart(chart: String?, range: SearchQuery.NumberRange?)
+            /// No song with a chart position (`chart:none`).
+            case uncharted
+            /// The user's own rating in `range`; nil: not rated.
+            case rated(SearchQuery.NumberRange?)
             /// The media grade: exactly one, at least/at most one (`orBetter`, `orWorse`), or none set (nil).
             case grade(CollectionGrade?, Comparison)
         }
@@ -87,7 +93,7 @@ public struct CollectionSearchQuery: Equatable, Sendable {
     public var hasCollectionFilters: Bool { !filters.isEmpty }
     public var isEmpty: Bool { base.isEmpty && filters.isEmpty }
 
-    enum Key: Sendable { case own, ripped, sticker, bought, paid, copies, barcode, catno, runout, grade }
+    enum Key: Sendable { case own, ripped, sticker, bought, paid, copies, barcode, catno, runout, grade, chart, rating }
 
     static let keyNames: [String: Key] = [
         "own": .own, "medium": .own, "media": .own,
@@ -100,6 +106,8 @@ public struct CollectionSearchQuery: Equatable, Sendable {
         "catno": .catno,
         "runout": .runout, "matrix": .runout,
         "grade": .grade, "condition": .grade,
+        "chart": .chart, "charted": .chart,
+        "myrating": .rating,
     ]
 
     /// The collection keys with an example and the help shown for each (search help, completions).
@@ -115,6 +123,8 @@ public struct CollectionSearchQuery: Equatable, Sendable {
         ("catno", "catno:\"cl 1355\"", "Catalog number of your copy"),
         ("runout", "runout:\"xsm 47326\"", "Part of your copy's matrix/runout etchings"),
         ("grade", "grade:>=vg+", "Your copy's record or disc condition: m, nm, vg+, vg, g+, g, f, p, >=vg+, <vg, none"),
+        ("chart", "chart:us<=10", "Has a song that charted: 1, <=10, us1, uk<=10, us, uk, any, none"),
+        ("myrating", "myrating:>=8", "The rating you gave it, 1 to 10: 9, >=8, none"),
     ]
 
     /// `shorthand`: whether `#12`-style terms are labels (search boxes) or text, as they were before the collection
@@ -190,7 +200,23 @@ public struct CollectionSearchQuery: Equatable, Sendable {
             let code = compact(value)
             return code.isEmpty ? nil : .runout(code)
         case .grade: return grade(value)
+        case .chart: return chart(value, now: now)
+        case .rating:
+            if ["none", "no", "unrated"].contains(value) { return .rated(nil) }
+            return NumberParser.range(value, field: .track, now: now).map { .rated($0) }
         }
+    }
+
+    /// "1", "<=10", "1-10" on any chart; "us1", "uk<=10" on one; "us", "any", "none".
+    static func chart(_ value: String, now: Date) -> Filter.Kind? {
+        if ["none", "no"].contains(value) { return .uncharted }
+        if ["any", "yes"].contains(value) { return .chart(chart: nil, range: nil) }
+        let name = value.prefix(while: \.isLetter)
+        var rest = value.dropFirst(name.count)
+        if rest.hasPrefix("#") { rest = rest.dropFirst() }
+        let chart = name.isEmpty ? nil : ChartPosition.chartName(String(name)).lowercased()
+        if rest.isEmpty { return chart.map { .chart(chart: $0, range: nil) } }
+        return NumberParser.range(String(rest), field: .track, now: now).map { .chart(chart: chart, range: $0) }
     }
 
     /// "vg+", ">=vg+" (that or better), "<=vg", "<vg" (worse than VG), ">vg" (better), "none".
@@ -307,6 +333,8 @@ public struct CollectionIndex: Sendable {
         var barcode: String?
         var catalogNumber: String
         var runouts: String
+        /// Where the songs filed for it charted.
+        var charts: [ChartPosition]
     }
 
     let entries: [Entry]
@@ -348,9 +376,12 @@ public struct CollectionIndex: Sendable {
     /// Built step by step with explicit types: as one expression it's too much for the type checker.
     static func entry(_ item: CollectionItem, collection: MusicCollection, info: AlbumInfo?, tracks: [Int]) -> Entry {
         let tracklist: [TracklistEntry] = info?.tracklist ?? []
-        let songTitles: [String] = tracklist.map(\.title)
-        let songArtists: [String] = Array(Set(tracklist.map(\.artist)))
-        let genres: [String] = info?.genres ?? []
+        // The songs as the user filed them too: their titles there can differ from the release's.
+        let filed: [CollectionSong] = collection.filedSongs[item.id] ?? []
+        let listed: Set<String> = Set(tracklist.map(\.title))
+        let songTitles: [String] = tracklist.map(\.title) + filed.map(\.title).filter { !listed.contains($0) }
+        let songArtists: [String] = Array(Set(tracklist.map(\.artist) + filed.compactMap(\.artist)))
+        let genres: [String] = CollectionGenres.merged(item.genres, info?.genres ?? [])
         let fields: [String] = [item.recordLabel, item.catalogNumber, item.barcode, item.country, item.formatDetail, item.notes]
             .map { $0 ?? "" } + item.runouts
         var all: [String] = [item.album, item.artist, item.medium.name]
@@ -358,6 +389,7 @@ public struct CollectionIndex: Sendable {
         all += genres
         all += songTitles
         all += songArtists
+        all += filed.compactMap(\.note)
         return Entry(
             item: item, state: collection.digitalState(item), copies: collection.copies(albumKey: item.albumKey).count,
             title: IndexedText(songTitles), artist: IndexedText([item.artist] + songArtists), albumArtist: IndexedText([item.artist]),
@@ -366,7 +398,8 @@ public struct CollectionIndex: Sendable {
             hasRecordLabel: !(item.recordLabel ?? "").trimmingCharacters(in: .whitespaces).isEmpty,
             year: item.year, tracks: tracks, barcode: item.barcode.flatMap(MusicCollection.barcodeKey),
             catalogNumber: CollectionSearchQuery.compact(item.catalogNumber ?? ""),
-            runouts: item.runouts.map(CollectionSearchQuery.compact).joined(separator: "|"))
+            runouts: item.runouts.map(CollectionSearchQuery.compact).joined(separator: "|"),
+            charts: filed.flatMap(\.positions))
     }
 
     public func search(_ text: String, now: Date = Date()) -> [CollectionItem] {
@@ -440,6 +473,13 @@ public struct CollectionIndex: Sendable {
         case .barcode(let code): result = e.barcode == code
         case .catalogNumber(let code): result = e.catalogNumber.contains(code)
         case .runout(let code): result = e.runouts.contains(code)
+        case .chart(let chart, let range):
+            result = e.charts.contains { p in
+                (chart == nil || p.chart?.lowercased() == chart) && (range?.contains(Double(p.peak)) ?? true)
+            }
+        case .uncharted: result = e.charts.isEmpty
+        case .rated(let range):
+            if let range { result = item.rating.map { range.contains(Double($0)) } ?? false } else { result = item.rating == nil }
         case .grade(let grade, let comparison):
             switch (grade, item.mediaGrade) {
             case (nil, let have): result = have == nil && item.medium.isPhysical
@@ -524,6 +564,13 @@ public struct CollectionIndex: Sendable {
                 options = [(">1", count(.copies(.init(lower: 2))))]
             case .barcode, .catno, .runout:
                 options = []
+            case .chart:
+                options = [("1", count(.chart(chart: nil, range: .init(lower: 1, upper: 1)))),
+                           ("<=10", count(.chart(chart: nil, range: .init(upper: 10)))), ("us1", count(.chart(chart: "us", range: .init(lower: 1, upper: 1)))),
+                           ("uk1", count(.chart(chart: "uk", range: .init(lower: 1, upper: 1)))), ("any", count(.chart(chart: nil, range: nil))),
+                           ("none", count(.uncharted))]
+            case .rating:
+                options = [(">=8", count(.rated(.init(lower: 8)))), ("none", count(.rated(nil)))]
             case .grade:
                 options = CollectionGrade.media.map { ($0.short.lowercased(), count(.grade($0, .exactly))) }
                     + [(">=vg+", count(.grade(.veryGoodPlus, .orBetter))), ("none", count(.grade(nil, .exactly)))]

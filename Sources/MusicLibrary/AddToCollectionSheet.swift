@@ -331,6 +331,12 @@ struct AddToCollectionSheet: View {
     @State private var sleeveGrade: CollectionGrade?
     /// One per side (`RunoutSides`); blank sides empty.
     @State private var runouts: [String] = []
+    /// The songs whose chart positions were typed in, and the track lists fetched to do it, by edition.
+    @State private var songs: [CollectionSong] = []
+    @State private var songRows: [String: [AlbumTracklist.Row]] = [:]
+    @State private var editsSongs = false
+    /// What `songs` were typed for: another album starts without them.
+    @State private var songsAlbum: String?
     @State private var link = true
     /// The library album the item would be linked to, and whether that's a sure match (same key, release or release
     /// group) rather than one by title.
@@ -375,6 +381,7 @@ struct AddToCollectionSheet: View {
                     }
                     Button(manualEntry ? "Search \(search.source.name) Instead" : "Not on \(search.source.name)? Enter it yourself") {
                         manualEntry.toggle()
+                        songs = []
                         selection = nil
                         updateMatch()
                     }
@@ -402,6 +409,14 @@ struct AddToCollectionSheet: View {
             updateMatch()
         }
         .onChange(of: selection) { pickEdition() }
+        .sheet(isPresented: $editsSongs) {
+            if let draft = makeItem(numbered: false) {
+                SongChartsSheet(album: draft.album, artist: draft.artist, filed: songs, saveTitle: "Done", load: loadSongRows) {
+                    songs = $0
+                    songsAlbum = edition?.groupKey
+                }
+            }
+        }
         // Looking for the library album goes over every song: not on each keystroke.
         .task(id: "\(manual.album)\u{1}\(manual.artist)") {
             guard manualEntry else { return }
@@ -460,6 +475,10 @@ struct AddToCollectionSheet: View {
                             Text("Notes").foregroundStyle(.secondary)
                             TextField("Notes", text: $notes, prompt: Text("Where you got it, its condition…"), axis: .vertical)
                                 .textFieldStyle(.roundedBorder).labelsHidden().lineLimit(1...4)
+                        }
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text("Charts").foregroundStyle(.secondary)
+                            chartsField
                         }
                         if chosenMedium.isPhysical {
                             CopyGradeRows(medium: chosenMedium, media: $mediaGrade, sleeve: $sleeveGrade)
@@ -562,6 +581,37 @@ struct AddToCollectionSheet: View {
         .frame(width: 124)
     }
 
+    // MARK: Chart positions
+
+    private var chartsField: some View {
+        let charted = songs.filter { $0.chart != nil }.count
+        return HStack(spacing: 8) {
+            Button(songs.isEmpty ? "Add Chart Positions…" : "Edit…") { editsSongs = true }
+                .help("Enter where its songs charted, before you add it")
+            if !songs.isEmpty {
+                Text(charted == 1 ? "1 song charted" : "\(charted) songs charted").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// The track list to fill in: the edition's (a MusicBrainz one is only looked up now), else the songs of the library
+    /// album it's linked to. Empty for an album typed in: its songs are typed too.
+    private func loadSongRows() async throws -> [AlbumTracklist.Row] {
+        let library = libraryMatch.flatMap { link || $0.ownKey ? model.tracks(of: $0.album) : nil } ?? []
+        guard let e = edition else { return AlbumTracklist.merge(library: library, tracklist: []) }
+        if let rows = songRows[e.id] { return rows }
+        let release: ReleaseInfo
+        if e.isDiscogs {
+            guard let found = try await search.details(e, client: model.discogs) else { return [] }
+            release = found.releaseInfo
+        } else {
+            release = try await model.musicBrainz.fetchRelease(id: e.id)
+        }
+        let rows: [AlbumTracklist.Row] = TracklistEntry.list(release).map { .missing($0) }
+        songRows[e.id] = rows
+        return rows
+    }
+
     // MARK: Footer
 
     private var footer: some View {
@@ -617,6 +667,7 @@ struct AddToCollectionSheet: View {
         if !ownCover { cover = nil; coverSource = nil }
         updateMatch()
         guard let e = edition else { return }
+        if let songsAlbum, songsAlbum != e.groupKey { songs = []; self.songsAlbum = nil }
         if e.isDiscogs { loadDiscogs(e); return }
         guard !ownCover else { return }
         loadingCover = true
@@ -761,6 +812,7 @@ struct AddToCollectionSheet: View {
         let linkedCover = item.digitalSource != nil && libraryMatch.flatMap { model.coverURL(forAlbum: $0.album) } != nil
         let jpeg = (ownCover || !linkedCover) ? cover.flatMap(CoverImage.jpeg) : nil
         guard let saved = model.saveItem(item, cover: jpeg) else { return }
+        if !songs.isEmpty { model.saveSongs(songs, itemID: saved.id) }
         model.updateAlbumInfo(forAdded: saved)
         added += 1
         if next {
@@ -771,6 +823,8 @@ struct AddToCollectionSheet: View {
             mediaGrade = nil
             sleeveGrade = nil
             runouts = []
+            songs = []
+            songsAlbum = nil
             price = nil
             cover = nil
             coverSource = nil
