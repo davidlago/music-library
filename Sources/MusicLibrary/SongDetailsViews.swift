@@ -251,3 +251,125 @@ struct ChartPositionsButton: View {
             .help("Enter where this album's songs charted")
     }
 }
+
+// MARK: Looked up
+
+/// Under a Tracks header: how looking up the chart positions is going, or went.
+struct ChartLookupLine: View {
+    let model: AppModel
+    let itemID: String
+
+    var body: some View {
+        if let state = model.chartLookup.states[itemID] {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                switch state {
+                case .looking(let done, let total):
+                    ProgressView().controlSize(.small)
+                    Text(total > 1 ? "Looking up chart positions, artist \(done + 1) of \(total)…" : "Looking up chart positions…")
+                case .done(let added, let conflicts, let matched, let page):
+                    Label(Self.summary(added: added, conflicts: conflicts, matched: matched), systemImage: "chart.bar.fill")
+                    if let url = page?.webLink { Link("Wikipedia", destination: url).help("Open the table they're from") }
+                    if conflicts > 0 {
+                        Button(conflicts == 1 ? "Review 1 Difference…" : "Review \(conflicts) Differences…") { model.collectionSheet = .chartConflicts(itemID: itemID) }
+                            .buttonStyle(.link)
+                    }
+                    dismiss
+                case .failed(let problem):
+                    Label("Couldn't look up chart positions. \(problem)", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    dismiss
+                }
+            }
+            .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private var dismiss: some View {
+        Button { model.chartLookup.dismiss(itemID) } label: { Image(systemName: "xmark") }
+            .buttonStyle(.borderless).controlSize(.small).help("Hide this").accessibilityLabel("Hide")
+    }
+
+    static func summary(added: Int, conflicts: Int, matched: Int) -> String {
+        if added > 0 { return "Added chart positions to \(added == 1 ? "1 song" : "\(added) songs")." }
+        if conflicts > 0 { return "Some chart positions differ from yours." }
+        return matched > 0 ? "Your chart positions are up to date." : "No chart positions found for these songs."
+    }
+}
+
+/// Chart positions found that differ from what's filed: nothing is replaced unless it's ticked.
+struct ChartConflictsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let itemID: String
+    @State private var chosen: Set<Int> = []
+
+    var body: some View {
+        let conflicts = model.chartLookup.conflicts[itemID] ?? []
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Replace Your Chart Positions?").font(AppFont.display(28, weight: .heavy))
+                if let item = model.item(id: itemID) {
+                    Text([item.album, item.artist].filter { !$0.isEmpty }.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Text(conflicts.count == 1 ? "Wikipedia has another position for this song. Yours stays unless you tick it."
+                    : "Wikipedia has other positions for these songs. Yours stay unless you tick them.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ScrollView {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 18, verticalSpacing: 10) {
+                    GridRow {
+                        Toggle("Replace all", isOn: Binding(get: { !conflicts.isEmpty && chosen.count == conflicts.count },
+                                                           set: { chosen = $0 ? Set(conflicts.map(\.id)) : [] })).labelsHidden().help("Tick them all")
+                        Text("Song"); Text("Yours"); Text("Wikipedia")
+                    }
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Divider()
+                    ForEach(conflicts) { c in
+                        let on = chosen.contains(c.id)
+                        GridRow {
+                            Toggle("Replace \(c.title)", isOn: Binding(get: { chosen.contains(c.id) },
+                                                                       set: { if $0 { chosen.insert(c.id) } else { chosen.remove(c.id) } })).labelsHidden()
+                            Text(c.title).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(c.mine).monospacedDigit().strikethrough(on).foregroundStyle(on ? AppColor.muted : AppColor.text)
+                            Text(c.found).monospacedDigit().foregroundStyle(on ? AppColor.accent : AppColor.text)
+                        }
+                        .accessibilityElement(children: .contain)
+                        GridRow {
+                            Color.clear.frame(width: 1, height: 1)
+                            HStack(spacing: 12) {
+                                Text("Check it:").foregroundStyle(.secondary)
+                                ForEach(c.sources) { source in
+                                    if let url = source.url.webLink {
+                                        Link(destination: url) { Label(source.name, systemImage: "arrow.up.right").labelStyle(.titleAndIcon).foregroundStyle(AppColor.accent) }
+                                            .help(url.host.map { "Open \($0)" } ?? "Open")
+                                            .accessibilityLabel("Check \(c.title): \(source.name)")
+                                    }
+                                }
+                            }
+                            .font(.caption).lineLimit(1)
+                            .gridCellColumns(3)
+                        }
+                        .padding(.bottom, 6)
+                    }
+                }
+                .padding(14)
+            }
+            .background(RoundedRectangle(cornerRadius: 10).fill(AppColor.card))
+            Text("Wikipedia gives a song's best place ever, with the year it first came out. If it came out again later, yours may be right for its year.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Keep Mine", role: .cancel) { finish([]) }.keyboardShortcut(.cancelAction)
+                Button(chosen.count > 1 ? "Replace \(chosen.count) Songs" : "Replace") { finish(chosen) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(chosen.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 640, height: min(270 + CGFloat(max(conflicts.count, 1)) * 56, 560))
+    }
+
+    private func finish(_ replacing: Set<Int>) {
+        model.chartLookup.resolve(itemID, replacing: replacing, model: model)
+        dismiss()
+    }
+}

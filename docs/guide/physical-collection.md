@@ -172,6 +172,22 @@ Each song has its highest place in the US and in the UK, the year, and a note. *
 place and year: `1 Country 1978`. Tab goes from field to field. Leave songs that didn't chart blank. For an album with no
 track list, or a song missing from it, **Add Song** adds a line to name yourself.
 
+**The app can look them up too.** The ↻ button at the top of a CD's or record's page (**Update Album Info**) also finds
+where its songs charted, in the singles tables of the artists' Wikipedia pages: US Hot 100 and UK places, with the year.
+
+- **What's missing is filled in**: songs with nothing filed, or a UK place next to the US one you had. A line under
+  **Tracks** says how many, with a link to where they're from.
+- **Nothing of yours is replaced without asking.** When Wikipedia has another place for a song, or yours is dated before the
+  song came out, you see both, and only the songs you tick change. **Keep Mine** leaves them all.
+- **Check it** under each difference opens where the position can be verified: what Wikipedia cites (mostly
+  **Official Charts** for the UK and **Billboard** for the US), the song's own article, and the song's row in the Wikipedia
+  table, with the name of the column to look in. Billboard's site may ask for a subscription.
+  Wikipedia gives the year a single first came out, and its best place ever: "No Woman, No Cry" is #8 in 1975 there, but it
+  reached #22 in 1975 and #8 when it came out again in 1981. Yours may be right for its year.
+- **Other charts and notes stay as they are.** Live versions and flip sides aren't given the hit's place, and songs that
+  aren't in those tables are left blank, so an empty song may still have charted.
+- A compilation is looked up artist by artist, about two seconds each.
+
 [Insights ▸ Charts](insights.md#charts) shows all of them together, and [search](search.md) finds them: `chart:1`,
 `chart:uk<=10`, `chart:none`.
 

@@ -17,7 +17,8 @@ Releases before 1.8.0 are described on the [Releases page](https://github.com/da
 - **Chart positions, and more of your own details.** A CD or record's page shows where its songs charted ("#1 US · #10 UK
   (1965)") and a note for each. Enter them when you add a CD or record (**Add Chart Positions…**), or with **Chart
   Positions…** on its page. **Your Copy** also has your rating (1 to 10), your
-  own genres and a full release date. Find them with `chart:1`, `chart:uk<=10` and `myrating:>=8`. Notes can now be up
+  own genres and a full release date. **Update Album Info** on its page looks chart positions up on Wikipedia, fills in
+  the missing ones and asks before replacing any of yours, with links to check each one. Find them with `chart:1`, `chart:uk<=10` and `myrating:>=8`. Notes can now be up
   to 100,000 characters.
 - **Insights ▸ Charts, a new page about your hits.** Number ones, Top 10s and Top 40s through the years, by artist, album,
   decade and genre, the US against the UK, and every charted song to search and sort. Filter all of it at once by place,

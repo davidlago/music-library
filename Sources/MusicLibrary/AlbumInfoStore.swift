@@ -32,9 +32,11 @@ final class AlbumInfoStore {
     func info(for album: AlbumSummary) -> AlbumInfo? { infos[Self.key(album)] }
 
     func isFetching(_ album: AlbumSummary) -> Bool {
-        let key = Self.key(album)
-        return current == key || queue.contains { $0.key == key }
+        isPending(Self.key(album))
     }
+
+    /// Being fetched, or waiting to be.
+    func isPending(_ key: String) -> Bool { current == key || queue.contains { $0.key == key } }
 
     func open(database: Database?) {
         cancel()

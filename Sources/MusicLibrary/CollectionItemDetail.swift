@@ -71,9 +71,9 @@ struct CollectionItemDetail: View {
         .navigationTitle(item.album.isEmpty ? "Unknown Album" : item.album)
         .toolbar {
             ToolbarItem {
-                Button { model.refreshAlbumInfo(for: item) } label: { Label("Update Album Info", systemImage: "arrow.clockwise") }
-                    .disabled(item.album.isEmpty || model.albumInfo.current == item.albumKey)
-                    .help("Download the latest description, rating, links and track list")
+                Button { model.updateFromPage(item) } label: { Label("Update Album Info", systemImage: "arrow.clockwise") }
+                    .disabled(item.album.isEmpty || model.albumInfo.current == item.albumKey || model.chartLookup.isLooking(item.id))
+                    .help("Download the latest description, rating, links, track list and chart positions")
             }
         }
         .task(id: item.id) { model.ensureAlbumInfo(for: item) }
@@ -428,6 +428,7 @@ struct CollectionItemDetail: View {
                 }
                 if item.isEditable { ChartPositionsButton(model: model, itemID: item.id) }
             }
+            ChartLookupLine(model: model, itemID: item.id)
             if rows.isEmpty {
                 Group {
                     if model.albumInfo.current == item.albumKey {
@@ -437,7 +438,7 @@ struct CollectionItemDetail: View {
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(model.albumInfo.lastError.map { "No track list yet. \($0)" } ?? "No track list yet.")
-                            Button("Update Album Info") { model.refreshAlbumInfo(for: item) }
+                            Button("Update Album Info") { model.updateFromPage(item) }
                                 .buttonStyle(.link)
                                 .disabled(item.album.isEmpty)
                         }

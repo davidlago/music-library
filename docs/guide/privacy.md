@@ -14,7 +14,7 @@ your Claude and OpenRouter keys are kept in your keychain.
 | Service | When | What it receives |
 |---|---|---|
 | MusicBrainz and the Cover Art Archive | Matching, covers, artist and album info | Titles, artists, IDs, barcodes |
-| Wikipedia, Wikidata, Wikimedia Commons | Descriptions and photos | Artist and album names and IDs |
+| Wikipedia, Wikidata, Wikimedia Commons | Descriptions, photos and chart positions | Artist and album names and IDs |
 | Deezer | Artist pictures: downloaded automatically, and when you choose a photo | The artist's name |
 | AcoustID | Only with your key, when fingerprinting | An audio fingerprint and the song's length |
 | AccurateRip | Checking rips | The disc's identifier |

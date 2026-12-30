@@ -62,9 +62,10 @@ struct AlbumDetail: View {
                     .help("Find a cover on MusicBrainz or use an image of your own")
             }
             ToolbarItem {
-                Button { model.refreshAlbumInfo(album) } label: { Label("Update Album Info", systemImage: "arrow.clockwise") }
-                    .disabled(model.albumInfo.isFetching(album))
-                    .help("Download the latest description, rating, links and track list")
+                let copy = model.chartCopy(of: album)
+                Button { model.updateFromPage(album) } label: { Label("Update Album Info", systemImage: "arrow.clockwise") }
+                    .disabled(model.albumInfo.isFetching(album) || copy.map { model.chartLookup.isLooking($0.id) } ?? false)
+                    .help("Download the latest description, rating, links and track list" + (copy == nil ? "" : ", and your copy's chart positions"))
             }
         }
         .onAppear(perform: load)
@@ -440,9 +441,7 @@ struct AlbumDetail: View {
 
     private func trackList(_ info: AlbumInfo?) -> some View {
         let rows = AlbumTracklist.merge(library: tracks, tracklist: info?.tracklist ?? [])
-        // The copy whose songs have something filed, else the first that can take it.
-        let copies = model.collection.copies(albumKey: SearchIndex.albumKey(album: album.album, artist: album.artist)).filter(\.isEditable)
-        let copy = copies.first { model.collection.filedSongs[$0.id] != nil } ?? copies.first
+        let copy = model.chartCopy(of: album)
         let filed = CollectionSong.lineUp(copy.flatMap { model.collection.filedSongs[$0.id] } ?? [], with: rows).byRow
         let discs = Array(Set(rows.map(\.disc))).sorted()
         let missing = rows.filter { if case .missing = $0 { true } else { false } }.count
@@ -456,6 +455,7 @@ struct AlbumDetail: View {
                 }
                 if let copy { ChartPositionsButton(model: model, itemID: copy.id) }
             }
+            if let copy { ChartLookupLine(model: model, itemID: copy.id) }
             VStack(spacing: 0) {
                 ForEach(discs, id: \.self) { disc in
                     if discs.count > 1 {

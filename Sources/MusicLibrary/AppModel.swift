@@ -38,6 +38,8 @@ enum CollectionSheet: Identifiable {
     case changeEdition(itemID: String)
     /// Chart Positions… for the item with this id: where its songs charted.
     case charts(itemID: String)
+    /// The chart positions found that differ from what's filed for the item with this id.
+    case chartConflicts(itemID: String)
     /// Sync to Discogs.
     case discogsSync
     /// Spin This for the item with this id: put the CD or record on now, or scrobble a listen that's over.
@@ -57,6 +59,7 @@ enum CollectionSheet: Identifiable {
         case .cover(let id, let request): "cover-\(id)-\(request.id)"
         case .changeEdition(let id): "edition-\(id)"
         case .charts(let id): "charts-\(id)"
+        case .chartConflicts(let id): "chart-conflicts-\(id)"
         case .discogsSync: "discogs"
         case .importCollection: "import-collection"
         case .spin(let id): "spin-\(id)"
@@ -335,6 +338,8 @@ final class AppModel {
     @ObservationIgnored private(set) var spins: SpinController!
     @ObservationIgnored let artistInfo = ArtistInfoStore()
     @ObservationIgnored let albumInfo = AlbumInfoStore()
+    /// Looks up chart positions when an album's info is updated from its page.
+    @ObservationIgnored let chartLookup = ChartLookupStore()
     /// The public library's catalog of music CDs.
     @ObservationIgnored let catalog = LibraryCatalogStore()
     /// Upcoming concerts near home.
@@ -547,6 +552,7 @@ final class AppModel {
             player.root = libraryRoot
             artistInfo.open(database: database, root: libraryRoot)
             albumInfo.open(database: database)
+            chartLookup.cancel()
             albumInfo.onFetched = { [weak self] in self?.rebuildCollection() }
             catalog.open(database: database)
             reloadLibrary()
@@ -592,6 +598,7 @@ final class AppModel {
         player.stop()
         artistInfo.cancel()
         albumInfo.cancel()
+        chartLookup.cancel()
         libraryRoot = url
         UserDefaults.standard.set(url.path, forKey: Keys.root)
         FolderBookmarks.shared.save(url, for: Keys.root)
@@ -916,6 +923,31 @@ final class AppModel {
 
     func refreshAlbumInfo(for item: CollectionItem) {
         albumInfo.refresh([albumRequest(for: item)], fetcher: artistFetcher)
+    }
+
+    /// Update Album Info on an item's page: its info, then where its songs charted.
+    func updateFromPage(_ item: CollectionItem) {
+        refreshAlbumInfo(for: item)
+        chartLookup.lookUp(item, model: self)
+    }
+
+    /// The same on an album's page, whose chart positions are filed on a copy in the collection, if there is one.
+    func updateFromPage(_ album: AlbumSummary) {
+        refreshAlbumInfo(album)
+        if let copy = chartCopy(of: album) { chartLookup.lookUp(copy, model: self) }
+    }
+
+    /// The copy an album page shows chart positions from: the one whose songs have something filed, else the first that
+    /// can take it.
+    func chartCopy(of album: AlbumSummary) -> CollectionItem? {
+        let copies = collection.copies(albumKey: AlbumInfoStore.key(album)).filter(\.isEditable)
+        return copies.first { collection.filedSongs[$0.id] != nil } ?? copies.first
+    }
+
+    /// A copy's track list, and its songs as they're filed now (`collection` may still be rebuilding).
+    func chartRows(_ item: CollectionItem) -> (rows: [AlbumTracklist.Row], filed: [CollectionSong]) {
+        let filed = (try? database?.collectionSongs(itemID: item.id)) ?? collection.filedSongs[item.id] ?? []
+        return (AlbumTracklist.merge(library: collection.libraryTracks(item), tracklist: albumInfo.infos[item.albumKey]?.tracklist ?? []), filed)
     }
 
     /// After adding a copy: its album info downloaded again (when downloads are on), so its track list comes from the

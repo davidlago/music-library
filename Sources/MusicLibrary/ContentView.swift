@@ -130,6 +130,7 @@ struct MainWindow: View {
             case .cover(let id, let request): CollectionCoverSheet(itemID: id, request: request)
             case .changeEdition(let id): ChangeEditionSheet(itemID: id)
             case .charts(let id): ItemChartsSheet(itemID: id)
+            case .chartConflicts(let id): ChartConflictsSheet(itemID: id)
             case .discogsSync: DiscogsSyncSheet()
             case .importCollection: CollectionImportSheet()
             case .spin(let id): SpinSheet(itemID: id)
